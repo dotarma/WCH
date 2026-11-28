@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Instant;
+use serde::Serialize;
 
 type BOOL = i32;
 type DWORD = u32;
@@ -542,13 +543,6 @@ impl ChrdMode {
             _ => Self::SmartDaemon,
         }
     }
-
-    pub fn preview_role(self) -> AnimRole {
-        match self {
-            Self::SmartDaemon => AnimRole::Busy,
-            Self::Preview(r) => r,
-        }
-    }
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -596,7 +590,7 @@ impl Default for ChrdConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct ChrdSelfTestReport {
     pub monitor_hz: f64,
     pub cursor_size: usize,
@@ -826,7 +820,7 @@ fn apply_cursor_frame(template: HCURSOR, ocr_id: DWORD) {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct ChrdSnapshot {
     pub running: bool,
     pub monitor_hz: f64,

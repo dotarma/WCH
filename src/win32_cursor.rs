@@ -7,8 +7,13 @@
 
 use std::ffi::c_void;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::ptr;
+
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+use serde::{Deserialize, Serialize};
 
 type BOOL = i32;
 type DWORD = u32;
@@ -232,6 +237,14 @@ unsafe extern "system" {
 unsafe extern "system" {
     fn SHBrowseForFolderW(lpbi: *mut BROWSEINFOW) -> *mut c_void;
     fn SHGetPathFromIDListW(pidl: *const c_void, pszPath: *mut u16) -> BOOL;
+    fn ShellExecuteW(
+        hwnd: HWND,
+        lpOperation: *const u16,
+        lpFile: *const u16,
+        lpParameters: *const u16,
+        lpDirectory: *const u16,
+        nShowCmd: INT,
+    ) -> HANDLE;
 }
 
 #[link(name = "ole32")]
@@ -428,7 +441,7 @@ pub fn mouse_speed_multiplier(speed: u32) -> f64 {
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CurvePreset {
     WindowsDefault,
     RawLinear1to1,
@@ -470,7 +483,7 @@ impl CurvePreset {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CursorState {
     pub cursor_base_size: u32,
     pub mouse_speed: u32,
@@ -759,7 +772,7 @@ pub fn reset_all_tweaks_to_defaults() {
 // Cursor Schemes, Slots, Folder Pack Import, and Live BGRA Cursor Rendering
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CursorScheme {
     pub name: String,
     pub is_user: bool,
@@ -1136,4 +1149,142 @@ pub fn pick_folder(title: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+pub fn pick_zip_file(title: &str) -> Option<PathBuf> {
+    let mut file_buf = vec![0u16; 1024];
+    let filter: Vec<u16> = "Cursor Skin Archives (*.zip)\0*.zip\0All Files (*.*)\0*.*\0\0"
+        .encode_utf16()
+        .collect();
+    let title_w = wide_z(title);
+    let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
+    ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as DWORD;
+    ofn.lpstrFilter = filter.as_ptr();
+    ofn.lpstrFile = file_buf.as_mut_ptr();
+    ofn.nMaxFile = file_buf.len() as DWORD;
+    ofn.lpstrTitle = title_w.as_ptr();
+    ofn.Flags = 0x0008_0000 | 0x0000_1000 | 0x0000_0008;
+    if unsafe { GetOpenFileNameW(&mut ofn) } != 0 {
+        let s = from_wide_z(&file_buf);
+        if !s.is_empty() {
+            return Some(PathBuf::from(s));
+        }
+    }
+    None
+}
+
+/// Launch Windows native cursor & mouse settings panels cleanly without flashing a console.
+pub fn open_windows_cursor_settings(target: &str) -> Result<(), String> {
+    let (file, params) = match target {
+        "additional" | "pointers" => ("control.exe", Some("main.cpl,,1")),
+        "mouse_cpl" => ("control.exe", Some("main.cpl")),
+        "win11_pointer" => ("ms-settings:easeofaccess-mousepointer", None),
+        "win11_mouse" => ("ms-settings:mousetouchpad", None),
+        "cursors_folder" => {
+            let local_app = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| r"C:\Windows".into());
+            let dir = PathBuf::from(local_app).join("Cursors");
+            let _ = fs::create_dir_all(&dir);
+            let dir_s = dir.to_string_lossy().into_owned();
+            let op = wide_z("open");
+            let f = wide_z(&dir_s);
+            let rc = unsafe { ShellExecuteW(ptr::null_mut(), op.as_ptr(), f.as_ptr(), ptr::null(), ptr::null(), 1) } as isize;
+            return if rc > 32 { Ok(()) } else { Err(format!("ShellExecute failed ({rc})")) };
+        }
+        other => return Err(format!("Unknown Windows settings target: {other}")),
+    };
+    let op = wide_z("open");
+    let f = wide_z(file);
+    let p_vec = params.map(wide_z);
+    let p_ptr = p_vec.as_ref().map(|v| v.as_ptr()).unwrap_or(ptr::null());
+    let rc = unsafe { ShellExecuteW(ptr::null_mut(), op.as_ptr(), f.as_ptr(), p_ptr, ptr::null(), 1) } as isize;
+    if rc > 32 {
+        Ok(())
+    } else {
+        Err(format!("Failed to open Windows settings ({target}, code {rc})"))
+    }
+}
+
+/// Read Windows 11 system Dark/Light app mode preference (`true` = Dark).
+pub fn detect_system_dark_mode() -> bool {
+    reg_get_dword(
+        HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    )
+    .map(|v| v == 0)
+    .unwrap_or(true)
+}
+
+/// Read user's Windows 11 DWM Accent Color as `#RRGGBB`.
+pub fn read_windows_accent_hex() -> String {
+    if let Some(abgr) = reg_get_dword(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\DWM", "AccentColor") {
+        let r = (abgr & 0xFF) as u8;
+        let g = ((abgr >> 8) & 0xFF) as u8;
+        let b = ((abgr >> 16) & 0xFF) as u8;
+        return format!("#{r:02x}{g:02x}{b:02x}");
+    }
+    "#0078d4".to_string()
+}
+
+/// Register and immediately apply a list of 17 cursor slot paths under `scheme_name`.
+pub fn register_and_apply_scheme(scheme_name: &str, matched_paths: Vec<String>) {
+    let scheme_val = matched_paths.join(",");
+    reg_set_string(HKEY_CURRENT_USER, r"Control Panel\Cursors\Schemes", scheme_name, &scheme_val, true);
+    let scheme = CursorScheme {
+        name: scheme_name.to_string(),
+        is_user: true,
+        paths: matched_paths,
+    };
+    apply_scheme(&scheme);
+}
+
+/// Pure-Rust zero-dependency RGBA PNG encoder from a premultiplied/straight BGRA pixel buffer.
+pub fn encode_bgra_to_png(bgra: &[u8], w: u32, h: u32) -> Vec<u8> {
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc: u32 = 0xFFFF_FFFF;
+        for &b in data {
+            crc ^= b as u32;
+            for _ in 0..8 {
+                crc = if (crc & 1) != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        !crc
+    }
+    fn push_chunk(out: &mut Vec<u8>, ctype: &[u8; 4], payload: &[u8]) {
+        out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        out.extend_from_slice(ctype);
+        out.extend_from_slice(payload);
+        let mut crc_buf = Vec::with_capacity(4 + payload.len());
+        crc_buf.extend_from_slice(ctype);
+        crc_buf.extend_from_slice(payload);
+        out.extend_from_slice(&crc32(&crc_buf).to_be_bytes());
+    }
+
+    let mut raw = Vec::with_capacity((h as usize) * (1 + (w as usize) * 4));
+    for y in 0..h as usize {
+        raw.push(0); // Filter type 0 (None)
+        let row = &bgra[y * (w as usize) * 4..(y + 1) * (w as usize) * 4];
+        for px in row.chunks_exact(4) {
+            raw.push(px[2]); // R
+            raw.push(px[1]); // G
+            raw.push(px[0]); // B
+            raw.push(px[3]); // A
+        }
+    }
+
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::fast());
+    let _ = enc.write_all(&raw);
+    let idat = enc.finish().unwrap_or_default();
+
+    let mut png = Vec::with_capacity(idat.len() + 64);
+    png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&w.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&h.to_be_bytes());
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = 6; // RGBA
+    push_chunk(&mut png, b"IHDR", &ihdr);
+    push_chunk(&mut png, b"IDAT", &idat);
+    push_chunk(&mut png, b"IEND", &[]);
+    png
 }

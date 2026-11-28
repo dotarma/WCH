@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::path::Path;
+use serde::Serialize;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CurEntryInfo {
     pub width: u32,
     pub height: u32,
@@ -13,7 +14,7 @@ pub struct CurEntryInfo {
     pub bytes: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct CursorInspection {
     pub file_name: String,
     pub file_size: usize,

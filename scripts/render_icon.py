@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-Generate the Windows 11 Fluent App Icon for WCH (Windows Cursor Helper):
-  - assets/icon_512.png (512x512 high-res showcase / README icon)
-  - assets/wch.ico      (256, 128, 64, 48, 32, 24, 16 px PNG-in-ICO for exe & AppWindow)
+Generate the new Windows 11 Fluent Design App Icon for WCH v2.0 "Logarithm":
+  - Layered Microsoft Fluent glass/acrylic plates (azure/cobalt/teal depth)
+  - Glowing logarithmic transfer curve accent honoring codename "Logarithm"
+  - Sculpted 3D pearlescent Windows 11 Fluent cursor pointer with elevation shadow
+Outputs:
+  - assets/icon_512.png (512x512 showcase icon)
+  - assets/wch.ico      (256, 128, 64, 48, 32, 24, 16 px PNG-in-ICO)
 """
 
 from __future__ import annotations
@@ -35,7 +39,6 @@ def sd_capsule(x: np.ndarray, y: np.ndarray, x0: float, y0: float, x1: float, y1
 
 
 def sd_polygon(x: np.ndarray, y: np.ndarray, verts: list[tuple[float, float]]) -> np.ndarray:
-    """Exact signed distance field of a simple 2D polygon."""
     n = len(verts)
     d2 = np.full(x.shape, 1e9, dtype=np.float32)
     s = np.ones(x.shape, dtype=np.float32)
@@ -58,6 +61,13 @@ def sd_polygon(x: np.ndarray, y: np.ndarray, verts: list[tuple[float, float]]) -
     return s * np.sqrt(d2)
 
 
+def rot_xy(x: np.ndarray, y: np.ndarray, cx: float, cy: float, deg: float) -> tuple[np.ndarray, np.ndarray]:
+    rad = math.radians(deg)
+    c, s = math.cos(rad), math.sin(rad)
+    dx, dy = x - cx, y - cy
+    return dx * c + dy * s, -dx * s + dy * c
+
+
 def alpha_over(dst_rgb: np.ndarray, dst_a: np.ndarray, src_rgb, src_a: np.ndarray):
     sa = np.clip(src_a, 0.0, 1.0)[..., None]
     da = np.clip(dst_a, 0.0, 1.0)[..., None]
@@ -68,8 +78,14 @@ def alpha_over(dst_rgb: np.ndarray, dst_a: np.ndarray, src_rgb, src_a: np.ndarra
     return out_rgb, out_a[..., 0]
 
 
-def render_wch_icon(size: int) -> Image.Image:
-    """Render WCH Fluent squircle icon analytically in normalized [-1, +1] space."""
+def render_wch_fluent_v2(size: int) -> Image.Image:
+    """
+    Windows 11 Fluent Design multi-layer icon for WCH v2.0 "Logarithm":
+      Layer 1: Tilted cobalt-sapphire rear Fluent tile with ambient elevation shadow
+      Layer 2: Front frosted azure-glass squircle tile with specular top-left bevel
+      Layer 3: Luminous logarithmic precision transfer curve y = ln(1 + k*x) + node beads
+      Layer 4: Sculpted 3D pearlescent Fluent pointer arrow with soft bevel & cyan tip ring
+    """
     p = np.linspace(-1.0 + 1.0 / size, 1.0 - 1.0 / size, size, dtype=np.float32)
     x = p[None, :]
     y = p[:, None]
@@ -78,91 +94,122 @@ def render_wch_icon(size: int) -> Image.Image:
     rgb = np.zeros((size, size, 3), dtype=np.float32)
     a = np.zeros((size, size), dtype=np.float32)
 
-    # 1) Squircle backdrop with subtle drop shadow
-    d_sq_sh = sd_rbox(x, y - 0.04, 0.0, 0.0, 0.86, 0.86, 0.24)
-    sh = 0.42 * np.exp(-np.maximum(d_sq_sh, 0.0) ** 2 / (2.0 * 0.06 ** 2))
-    rgb, a = alpha_over(rgb, a, (2.0, 6.0, 18.0), sh)
+    # ---- LAYER 1: Rear Tilted Fluent Cobalt-Indigo Accent Tile (gives authentic Win11 depth!) ----
+    bx, by = rot_xy(x, y, 0.05, 0.02, -8.5)
+    d_back_sh = sd_rbox(bx, by - 0.05, 0.0, 0.0, 0.72, 0.72, 0.21)
+    sh_back = 0.28 * np.exp(-np.maximum(d_back_sh, 0.0) ** 2 / (2.0 * 0.065 ** 2))
+    rgb, a = alpha_over(rgb, a, (6.0, 16.0, 48.0), sh_back)
 
-    d_sq = sd_rbox(x, y, 0.0, 0.0, 0.86, 0.86, 0.24)
-    sq_cov = smoothstep(aa, -aa, d_sq)
-
-    # Rich Windows 11 midnight sapphire-indigo radial/linear glass gradient
-    t_diag = np.clip((x + y + 1.6) / 3.2, 0.0, 1.0)[..., None]
-    glow_r = np.hypot(x + 0.35, y + 0.35)
-    top_glow = np.exp(-(glow_r ** 2) / (2.0 * 0.58 ** 2))[..., None]
-    base_col = (
-        np.array((24.0, 38.0, 68.0), dtype=np.float32) * (1.0 - t_diag)
-        + np.array((10.0, 14.0, 26.0), dtype=np.float32) * t_diag
-        + np.array((22.0, 88.0, 140.0), dtype=np.float32) * top_glow * 0.48
+    d_back = sd_rbox(bx, by, 0.0, 0.0, 0.72, 0.72, 0.21)
+    back_cov = smoothstep(aa, -aa, d_back)
+    t_b = np.clip((x + y + 1.4) / 2.8, 0.0, 1.0)[..., None]
+    back_col = (
+        np.array((28.0, 114.0, 232.0), dtype=np.float32) * (1.0 - t_b)
+        + np.array((16.0, 56.0, 148.0), dtype=np.float32) * t_b
     )
-    rgb, a = alpha_over(rgb, a, np.clip(base_col, 0, 255), sq_cov)
+    rgb, a = alpha_over(rgb, a, back_col, back_cov)
 
-    # Subtle iridescent glass rim inside the squircle edge
-    rim_band = smoothstep(0.036 + aa, 0.036 - aa, np.abs(d_sq + 0.02)) * sq_cov
-    rim_t = np.clip((x - y + 1.4) / 2.8, 0.0, 1.0)[..., None]
-    rim_col = (
-        np.array((125.0, 211.0, 252.0), dtype=np.float32) * (1.0 - rim_t)
-        + np.array((129.0, 140.0, 248.0), dtype=np.float32) * rim_t
+    # Subtle top-edge highlight on rear plate
+    back_rim = smoothstep(0.022 + aa, 0.022 - aa, np.abs(d_back + 0.012)) * back_cov
+    rgb, a = alpha_over(rgb, a, (147.0, 213.0, 255.0), back_rim * 0.45)
+
+    # ---- LAYER 2: Main Front Windows 11 Fluent Frosted Azure Glass Squircle ----
+    d_fr_sh = sd_rbox(x - 0.01, y - 0.06, -0.02, 0.02, 0.74, 0.74, 0.22)
+    sh_fr = 0.38 * np.exp(-np.maximum(d_fr_sh, 0.0) ** 2 / (2.0 * 0.06 ** 2))
+    rgb, a = alpha_over(rgb, a, (4.0, 14.0, 38.0), sh_fr)
+
+    d_fr = sd_rbox(x, y, -0.02, 0.02, 0.74, 0.74, 0.22)
+    fr_cov = smoothstep(aa, -aa, d_fr)
+
+    # Signature Microsoft Fluent sky-to-ocean-blue luminous glass gradient
+    t_f = np.clip((x * 0.65 + y * 0.85 + 1.15) / 2.3, 0.0, 1.0)[..., None]
+    spec_r = np.hypot(x + 0.42, y + 0.48)
+    spec_glow = np.exp(-(spec_r ** 2) / (2.0 * 0.56 ** 2))[..., None]
+    teal_r = np.hypot(x - 0.52, y - 0.46)
+    teal_glow = np.exp(-(teal_r ** 2) / (2.0 * 0.52 ** 2))[..., None]
+
+    fr_col = (
+        np.array((40.0, 174.0, 250.0), dtype=np.float32) * (1.0 - t_f)
+        + np.array((0.0, 92.0, 198.0), dtype=np.float32) * t_f
+        + np.array((96.0, 224.0, 255.0), dtype=np.float32) * spec_glow * 0.42
+        + np.array((20.0, 216.0, 208.0), dtype=np.float32) * teal_glow * 0.34
     )
-    rgb, a = alpha_over(rgb, a, rim_col, rim_band * 0.58)
+    rgb, a = alpha_over(rgb, a, np.clip(fr_col, 0, 255), fr_cov)
 
-    # 2) Precision glowing orbital reticle ring + 4 horizon/cross ticks (behind pointer!)
-    r_orb = np.hypot(x - 0.04, y - 0.04)
-    d_ring = np.abs(r_orb - 0.50) - 0.026
-    ang = np.degrees(np.arctan2(x - 0.04, -(y - 0.04))) % 360.0
-    # Open comet sweep from 35 deg to 315 deg
-    ring_fade = np.clip(1.0 - ((315.0 - ang) % 360.0) / 280.0, 0.0, 1.0)
-    ring_vis = smoothstep(aa, -aa, d_ring) * np.where(((315.0 - ang) % 360.0) <= 280.0, 0.25 + 0.75 * ring_fade ** 1.4, 0.14)
+    # Frosted inner acrylic glass panel inset (gives crisp Fluent elevation layering!)
+    d_inner = sd_rbox(x, y, -0.02, 0.02, 0.64, 0.64, 0.16)
+    inner_cov = smoothstep(aa, -aa, d_inner) * fr_cov
+    rgb, a = alpha_over(rgb, a, (255.0, 255.0, 255.0), inner_cov * 0.11)
 
-    # Soft cyan aura glow around the orbital reticle
-    aura = 0.28 * np.exp(-np.maximum(d_ring, 0.0) ** 2 / (2.0 * 0.065 ** 2)) * sq_cov
-    rgb, a = alpha_over(rgb, a, (56.0, 189.0, 248.0), aura)
-    rgb, a = alpha_over(rgb, a, (125.0, 211.0, 252.0), ring_vis * sq_cov)
+    # Top-left bright specular glass edge + bottom-right soft inner rim
+    rim_fr = smoothstep(0.024 + aa, 0.024 - aa, np.abs(d_fr + 0.012)) * fr_cov
+    rim_light = np.clip((-x - y + 1.2) / 2.2, 0.20, 1.0)
+    rgb, a = alpha_over(rgb, a, (230.0, 248.0, 255.0), rim_fr * rim_light * 0.72)
 
-    # 4 crisp precision crosshair ticks around the ring
-    ticks = np.minimum(
-        np.minimum(
-            sd_capsule(x, y, -0.62, 0.04, -0.44, 0.04, 0.024),
-            sd_capsule(x, y, 0.52, 0.04, 0.70, 0.04, 0.024),
-        ),
-        np.minimum(
-            sd_capsule(x, y, 0.04, -0.62, 0.04, -0.44, 0.024),
-            sd_capsule(x, y, 0.04, 0.52, 0.04, 0.70, 0.024),
-        ),
-    )
-    rgb, a = alpha_over(rgb, a, (186.0, 230.0, 253.0), smoothstep(aa, -aa, ticks) * 0.85)
+    # Subtle minimal precision grid ticks inside the glass panel
+    gx = np.minimum(np.abs(x + 0.28), np.minimum(np.abs(x + 0.02), np.abs(x - 0.24)))
+    gy = np.minimum(np.abs(y + 0.24), np.minimum(np.abs(y - 0.02), np.abs(y - 0.28)))
+    grid_line = smoothstep(0.008 + aa, 0.008 - aa, np.minimum(gx, gy)) * inner_cov * 0.16
+    rgb, a = alpha_over(rgb, a, (220.0, 246.0, 255.0), grid_line)
 
-    # 3) Sculpted Windows 11 Fluent Pointer Arrow (crisp porcelain white + cyan inner sheen + shadow)
-    # Offset cleanly so tip points top-left (-0.30, -0.36) inside the precision ring!
-    arrow_verts = [
-        (-0.28, -0.38),  # Sharp apex
-        (-0.28,  0.34),  # Left vertical spine
-        (-0.08,  0.16),  # Inner notch left
-        ( 0.08,  0.46),  # Tail bottom-left
-        ( 0.21,  0.40),  # Tail bottom-right
-        ( 0.05,  0.11),  # Inner notch right
-        ( 0.30,  0.11),  # Right wing tip
+    # ---- LAYER 3: Luminous Logarithmic Curve ("Logarithm" signature transfer curve!) ----
+    # Sample smooth curve y = 0.44 - 0.86 * ln(1 + 5.5*u) / ln(6.5) across x in [-0.52, +0.48]
+    n_seg = 28
+    u_pts = np.linspace(0.0, 1.0, n_seg + 1)
+    log_norm = math.log(1.0 + 5.5)
+    pts = [
+        (-0.52 + u * 1.00, 0.46 - 0.88 * (math.log(1.0 + 5.5 * u) / log_norm))
+        for u in u_pts
     ]
-    # Round corners slightly via SDF offset -0.024
-    d_arr = sd_polygon(x, y, arrow_verts) - 0.022
-    d_arr_sh = sd_polygon(x - 0.03, y - 0.05, arrow_verts) - 0.022
-    arr_sh = 0.52 * np.exp(-np.maximum(d_arr_sh, 0.0) ** 2 / (2.0 * 0.045 ** 2)) * sq_cov
-    rgb, a = alpha_over(rgb, a, (2.0, 6.0, 18.0), arr_sh)
+    d_curve = np.full(x.shape, 1e9, dtype=np.float32)
+    for i in range(n_seg):
+        x0, y0 = pts[i]
+        x1, y1 = pts[i + 1]
+        d_curve = np.minimum(d_curve, sd_capsule(x, y, x0, y0, x1, y1, 0.032))
 
-    # Outer crisp deep rim around arrow
-    rgb, a = alpha_over(rgb, a, (10.0, 18.0, 34.0), smoothstep(0.028 + aa, 0.028 - aa, d_arr))
+    # Soft cyan-mint luminous halo + crisp white-ice core along the log curve
+    curve_halo = 0.45 * np.exp(-np.maximum(d_curve, 0.0) ** 2 / (2.0 * 0.055 ** 2)) * fr_cov
+    rgb, a = alpha_over(rgb, a, (110.0, 245.0, 255.0), curve_halo)
+    rgb, a = alpha_over(rgb, a, (204.0, 251.0, 255.0), smoothstep(aa, -aa, d_curve) * fr_cov * 0.92)
 
-    # Luminous white-to-ice-silver vertical gradient arrow fill
-    at = np.clip((y + 0.42) / 0.90, 0.0, 1.0)[..., None]
+    # Glowing logarithmic anchor bead at upper-right end of curve
+    ex, ey = pts[-1]
+    d_end = np.hypot(x - ex, y - ey) - 0.072
+    rgb, a = alpha_over(rgb, a, (100.0, 240.0, 255.0), 0.48 * np.exp(-np.maximum(d_end, 0.0) ** 2 / (2.0 * 0.06 ** 2)) * fr_cov)
+    rgb, a = alpha_over(rgb, a, (255.0, 255.0, 255.0), smoothstep(aa, -aa, d_end) * fr_cov)
+
+    # ---- LAYER 4: Sculpted 3D Pearlescent Windows 11 Fluent Cursor Pointer ----
+    arrow_verts = [
+        (-0.26, -0.36),  # Crisp apex
+        (-0.26,  0.34),  # Left spine
+        (-0.07,  0.17),  # Inner left notch
+        ( 0.09,  0.47),  # Tail bottom-left
+        ( 0.22,  0.41),  # Tail bottom-right
+        ( 0.06,  0.12),  # Inner right notch
+        ( 0.31,  0.12),  # Right wing tip
+    ]
+    d_arr = sd_polygon(x, y, arrow_verts) - 0.026
+    d_arr_sh = sd_polygon(x - 0.035, y - 0.065, arrow_verts) - 0.026
+    arr_sh = 0.46 * np.exp(-np.maximum(d_arr_sh, 0.0) ** 2 / (2.0 * 0.055 ** 2)) * fr_cov
+    rgb, a = alpha_over(rgb, a, (4.0, 22.0, 68.0), arr_sh)
+
+    # Subtle sapphire depth rim + bright pearlescent Fluent white fill
+    rgb, a = alpha_over(rgb, a, (16.0, 58.0, 128.0), smoothstep(0.022 + aa, 0.022 - aa, d_arr) * 0.68)
+    at = np.clip((y + 0.38) / 0.88, 0.0, 1.0)[..., None]
+    ax_s = np.clip((x + 0.30) / 0.65, 0.0, 1.0)[..., None]
     arr_col = (
-        np.array((255.0, 255.0, 255.0), dtype=np.float32) * (1.0 - at)
-        + np.array((214.0, 232.0, 252.0), dtype=np.float32) * at
+        np.array((255.0, 255.0, 255.0), dtype=np.float32) * (1.0 - at * 0.55)
+        + np.array((214.0, 236.0, 255.0), dtype=np.float32) * (at * 0.55)
+        - np.array((14.0, 8.0, 0.0), dtype=np.float32) * ax_s * 0.45
     )
-    rgb, a = alpha_over(rgb, a, arr_col, smoothstep(aa, -aa, d_arr))
+    arr_cov = smoothstep(aa, -aa, d_arr)
+    rgb, a = alpha_over(rgb, a, np.clip(arr_col, 0, 255), arr_cov)
 
-    # Pinpoint electric cyan precision dot right at the arrow apex
-    d_tip = np.hypot(x + 0.28, y + 0.38) - 0.055
-    rgb, a = alpha_over(rgb, a, (56.0, 189.0, 248.0), smoothstep(aa, -aa, d_tip) * 0.92)
+    # Crisp Fluent precision highlight ring right around the pointer apex!
+    d_apex_ring = np.abs(np.hypot(x + 0.26, y + 0.36) - 0.105) - 0.018
+    rgb, a = alpha_over(rgb, a, (255.0, 255.0, 255.0), smoothstep(aa, -aa, d_apex_ring) * fr_cov * 0.78)
+    d_apex_dot = np.hypot(x + 0.26, y + 0.36) - 0.042
+    rgb, a = alpha_over(rgb, a, (56.0, 189.0, 248.0), smoothstep(aa, -aa, d_apex_dot))
 
     out = np.empty((size, size, 4), dtype=np.uint8)
     out[..., :3] = np.clip(np.round(rgb), 0, 255).astype(np.uint8)
@@ -177,7 +224,7 @@ def save_ico(images: list[Image.Image], path: Path) -> None:
         im.save(buf, format="PNG", compress_level=9)
         blobs.append((im.size[0], im.size[1], buf.getvalue()))
 
-    out = bytearray(struct.pack("<HHH", 0, 1, len(blobs)))  # type=1 ICON
+    out = bytearray(struct.pack("<HHH", 0, 1, len(blobs)))
     off = 6 + 16 * len(blobs)
     for w, h, data in blobs:
         out.extend(struct.pack("<BBBBHHII", w if w < 256 else 0, h if h < 256 else 0, 0, 0, 1, 32, len(data), off))
@@ -192,13 +239,13 @@ def main() -> None:
     assets = root / "assets"
     assets.mkdir(parents=True, exist_ok=True)
 
-    im512 = render_wch_icon(512)
+    im512 = render_wch_fluent_v2(512)
     im512.save(assets / "icon_512.png", optimize=True)
 
     ico_sizes = [256, 128, 64, 48, 32, 24, 16]
-    ico_imgs = [render_wch_icon(s) for s in ico_sizes]
+    ico_imgs = [render_wch_fluent_v2(s) for s in ico_sizes]
     save_ico(ico_imgs, assets / "wch.ico")
-    print(f"Generated {assets / 'icon_512.png'} and {assets / 'wch.ico'} ({(assets / 'wch.ico').stat().st_size / 1024:.1f} KB)")
+    print(f"Generated WCH v2.0 Fluent icon -> {assets / 'icon_512.png'} & {assets / 'wch.ico'} ({(assets / 'wch.ico').stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
