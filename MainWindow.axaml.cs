@@ -1,20 +1,30 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using FluentAvalonia.UI.Windowing;
 using Wch.Services;
 
 namespace Wch;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : AppWindow
 {
+    // Shared Emil Kowalski / better-motion curves (zero ease-in anywhere!)
+    private static readonly SplineEasing EaseOutStrong = new(0.23, 1.0, 0.32, 1.0);
+    private static readonly SplineEasing EaseInOutStrong = new(0.77, 0.0, 0.175, 1.0);
+
+    private readonly bool _osAnimEnabled = Win32Cursor.IsOsAnimationEnabled();
+    private bool _animPaused;
     private bool _suppress = true;
+
     private CursorState _state = new();
     private List<CursorScheme> _schemes = [];
     private string[] _slotPaths = new string[17];
@@ -26,10 +36,10 @@ public sealed partial class MainWindow : Window
     private readonly ChrdEngine _chrd;
     private readonly ChrdSelfTestReport _initChrdReport;
 
-    private readonly WriteableBitmap _wbArrow = Win32Cursor.CreateBitmap(74);
-    private readonly WriteableBitmap _wbBusy = Win32Cursor.CreateBitmap(74);
-    private readonly WriteableBitmap _wbSlot = Win32Cursor.CreateBitmap(116);
-    private readonly WriteableBitmap _wbLab = Win32Cursor.CreateBitmap(128);
+    private readonly WriteableBitmap _wbArrow = Win32Cursor.CreateBitmap(76);
+    private readonly WriteableBitmap _wbBusy = Win32Cursor.CreateBitmap(76);
+    private readonly WriteableBitmap _wbSlot = Win32Cursor.CreateBitmap(118);
+    private readonly WriteableBitmap _wbLab = Win32Cursor.CreateBitmap(132);
     private readonly WriteableBitmap _wbChrd = Win32Cursor.CreateBitmap(148);
 
     private readonly DispatcherTimer _animTimer;
@@ -48,6 +58,11 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // Native FluentAvalonia WinUI 3 TitleBar integration (Windows 11 Snap Layouts + DWM Mica)
+        TitleBar.ExtendsContentIntoTitleBar = true;
+        TitleBar.TitleBarHitTestType = TitleBarHitTestType.Complex;
+        TitleBar.Height = 46;
+
         _navBtns = [Nav0, Nav1, Nav2, Nav3, Nav4, Nav5];
         _pages = [Page0, Page1, Page2, Page3, Page4, Page5];
 
@@ -57,11 +72,14 @@ public sealed partial class MainWindow : Window
         ImgLabPreview.Source = _wbLab;
         ImgChrdPreview.Source = _wbChrd;
 
+        // Initial Toast hidden state (never scale(0) — enters from scale(0.96) + 12px translateY!)
+        ToastBanner.RenderTransform = TransformOperations.Parse("translateY(12px) scale(0.96)");
+
         _initChrdReport = ChrdEngine.RunSelfTest(new ChrdConfig(0, ChrdSpeedTier.NativeVSync, 0, false));
         _chrd = new ChrdEngine(_initChrdReport.MonitorHz);
 
         _themeMode = Program.InitialTheme switch { "dark" => 1, "light" => 2, _ => 0 };
-        BtnTheme.Content = _themeMode switch { 1 => "Dark", 2 => "Light", _ => "System" };
+        SyncThemeButtonVisual();
 
         PopulateRoles();
         RefreshFromSystem();
@@ -78,7 +96,22 @@ public sealed partial class MainWindow : Window
             "chrd" or "5" => 5,
             _ => 0
         };
-        SwitchPage(initPage);
+        // better-motion: skip state animations on first render!
+        SwitchPage(initPage, isInitial: true);
+
+        // Attach interruptible NavPill travel transition AFTER initial placement
+        if (_osAnimEnabled)
+        {
+            NavPill.Transitions = new Transitions
+            {
+                new TransformOperationsTransition
+                {
+                    Property = RenderTransformProperty,
+                    Duration = TimeSpan.FromMilliseconds(240),
+                    Easing = EaseInOutStrong
+                }
+            };
+        }
 
         _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
         _animTimer.Tick += OnAnimTick;
@@ -96,6 +129,12 @@ public sealed partial class MainWindow : Window
             _animTimer.Stop();
             _chrd.Dispose();
         };
+    }
+
+    private void SyncThemeButtonVisual()
+    {
+        TxtTheme.Text = _themeMode switch { 1 => "Dark", 2 => "Light", _ => "System" };
+        IconTheme.Glyph = _themeMode switch { 1 => "\uE708", 2 => "\uE706", _ => "\uE793" };
     }
 
     private void PopulateRoles()
@@ -197,65 +236,134 @@ public sealed partial class MainWindow : Window
         TxtSlotName.Text = Win32Cursor.Roles[idx].DisplayName;
     }
 
+    /// Interruptible asymmetric toast (enter: 240ms ease-out from scale(0.96) + 12px; exit: 150ms to scale(0.98) + 8px).
     private void ShowToast(string msg)
     {
         TxtToast.Text = msg;
+        if (_osAnimEnabled)
+        {
+            ToastBanner.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = EaseOutStrong },
+                new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(240), Easing = EaseOutStrong }
+            };
+            ToastBanner.RenderTransform = TransformOperations.Parse("translateY(0px) scale(1)");
+        }
+        else
+        {
+            ToastBanner.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(140), Easing = EaseOutStrong }
+            };
+            ToastBanner.RenderTransform = TransformOperations.Parse("translateY(0px) scale(1)");
+        }
         ToastBanner.Opacity = 1;
-        _toastTicks = 48;
+        _toastTicks = 50;
     }
 
-    private void SwitchPage(int idx)
+    private void HideToast()
+    {
+        if (_osAnimEnabled)
+        {
+            ToastBanner.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(150), Easing = EaseOutStrong },
+                new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(150), Easing = EaseOutStrong }
+            };
+            ToastBanner.RenderTransform = TransformOperations.Parse("translateY(8px) scale(0.98)");
+        }
+        ToastBanner.Opacity = 0;
+    }
+
+    private void SwitchPage(int idx, bool isInitial = false)
     {
         _activePage = Math.Clamp(idx, 0, _pages.Length - 1);
-        NavPill.RenderTransform = new TranslateTransform(0, _activePage * 42.0);
+        NavPill.RenderTransform = TransformOperations.Parse($"translateY({_activePage * 42}px)");
+
         for (int i = 0; i < _pages.Length; i++)
         {
-            _pages[i].IsVisible = i == _activePage;
-            _navBtns[i].Classes.Set("active", i == _activePage);
+            bool show = i == _activePage;
+            _pages[i].IsVisible = show;
+            _navBtns[i].Classes.Set("active", show);
+
+            if (show && !isInitial)
+            {
+                // better-motion: fast <=160ms subtle 8px ease-out entrance for frequent tab switches
+                var page = _pages[i];
+                page.Transitions = null;
+                page.Opacity = 0;
+                page.RenderTransform = _osAnimEnabled
+                    ? TransformOperations.Parse("translateY(8px)")
+                    : TransformOperations.Parse("translateY(0px)");
+
+                Dispatcher.UIThread.Post(() =>
+                {
+                    page.Transitions = new Transitions
+                    {
+                        new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(150), Easing = EaseOutStrong },
+                        new TransformOperationsTransition { Property = RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(160), Easing = EaseOutStrong }
+                    };
+                    page.Opacity = 1;
+                    page.RenderTransform = TransformOperations.Parse("translateY(0px)");
+                }, DispatcherPriority.Render);
+            }
+            else if (show)
+            {
+                _pages[i].Opacity = 1;
+                _pages[i].RenderTransform = TransformOperations.Parse("translateY(0px)");
+            }
         }
     }
 
     private void OnAnimTick(object? sender, EventArgs e)
     {
         _tick++;
-        if (_toastTicks > 0 && --_toastTicks == 0) ToastBanner.Opacity = 0;
+        if (_toastTicks > 0 && --_toastTicks == 0) HideToast();
 
-        if (_tick == 1 || _tick % 24 == 0)
+        bool runMotion = !_animPaused && _osAnimEnabled;
+        if (_tick == 1 || (_tick % 24 == 0 && runMotion))
         {
             Win32Cursor.RenderCursorPreviewToBitmap(_wbArrow, _slotPaths[0], 32512, 0);
             ImgLiveArrow.InvalidateVisual();
         }
-        Win32Cursor.RenderCursorPreviewToBitmap(_wbBusy, _slotPaths[3], 32514, (uint)(_tick % 48));
-        ImgLiveBusy.InvalidateVisual();
-
-        if (_activePage == 0)
+        if (_tick == 1 || runMotion)
         {
-            CurveGraph.Phase = (_tick % 80) / 80.0;
+            uint step = runMotion ? (uint)(_tick % 48) : 6u;
+            Win32Cursor.RenderCursorPreviewToBitmap(_wbBusy, _slotPaths[3], 32514, step);
+            ImgLiveBusy.InvalidateVisual();
+        }
+
+        if (_activePage == 0 && (_tick == 1 || runMotion))
+        {
+            CurveGraph.Phase = runMotion ? (_tick % 80) / 80.0 : 0.25;
             CurveGraph.InvalidateVisual();
         }
-        else if (_activePage == 2)
+        else if (_activePage == 2 && (_tick == 1 || runMotion))
         {
             int idx = Math.Clamp(CmbSlotRole.SelectedIndex, 0, 16);
-            Win32Cursor.RenderCursorPreviewToBitmap(_wbSlot, _slotPaths[idx], Win32Cursor.Roles[idx].OcrId, (uint)(_tick % 48));
+            Win32Cursor.RenderCursorPreviewToBitmap(_wbSlot, _slotPaths[idx], Win32Cursor.Roles[idx].OcrId, runMotion ? (uint)(_tick % 48) : 0u);
             ImgSlotPreview.InvalidateVisual();
         }
-        else if (_activePage == 4 && _labPath is not null)
+        else if (_activePage == 4 && _labPath is not null && (_tick == 1 || runMotion))
         {
             uint fc = Math.Max(1u, _labInfo?.FrameCount ?? 1u);
-            Win32Cursor.RenderCursorPreviewToBitmap(_wbLab, _labPath, 32514, (uint)(_tick % (int)fc));
+            Win32Cursor.RenderCursorPreviewToBitmap(_wbLab, _labPath, 32514, runMotion ? (uint)(_tick % (int)fc) : 0u);
             ImgLabPreview.InvalidateVisual();
         }
         else if (_activePage == 5)
         {
-            var role = CmbChrdMode.SelectedIndex switch
+            if (_tick == 1 || runMotion)
             {
-                1 => ChrdRole.Working,
-                3 => ChrdRole.Link,
-                4 => ChrdRole.Help,
-                _ => ChrdRole.Busy
-            };
-            ChrdEngine.RenderPreviewToBitmap(_wbChrd, role, (_tick % 32) / 32.0, ChkChrdOutline.IsChecked == true);
-            ImgChrdPreview.InvalidateVisual();
+                var role = CmbChrdMode.SelectedIndex switch
+                {
+                    1 => ChrdRole.Working,
+                    3 => ChrdRole.Link,
+                    4 => ChrdRole.Help,
+                    _ => ChrdRole.Busy
+                };
+                ChrdEngine.RenderPreviewToBitmap(_wbChrd, role, runMotion ? (_tick % 32) / 32.0 : 0.22, ChkChrdOutline.IsChecked == true);
+                ImgChrdPreview.InvalidateVisual();
+            }
 
             if (_chrd.IsRunning && _tick % 12 == 0)
             {
@@ -267,14 +375,16 @@ public sealed partial class MainWindow : Window
     }
 
     // ---------------- TitleBar & Nav ----------------
-    private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
-    }
-
     private void OnNavClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button b && int.TryParse(b.Tag?.ToString(), out int idx)) SwitchPage(idx);
+    }
+
+    private void OnTogglePauseAnim(object? sender, RoutedEventArgs e)
+    {
+        _animPaused = !_animPaused;
+        IconPauseAnim.Glyph = _animPaused ? "\uE768" : "\uE769";
+        LiveDot.Opacity = _animPaused ? 0.35 : 1.0;
     }
 
     private void OnCycleBackdrop(object? sender, RoutedEventArgs e)
@@ -283,13 +393,15 @@ public sealed partial class MainWindow : Window
         TransparencyLevelHint = _backdropMode == 0
             ? [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None]
             : [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
-        BtnBackdrop.Content = _backdropMode == 0 ? "Mica" : "Acrylic";
-        ShowToast($"Backdrop → {BtnBackdrop.Content}");
+        TxtBackdrop.Text = _backdropMode == 0 ? "Mica" : "Acrylic";
+        ShowToast($"Backdrop → {TxtBackdrop.Text}");
     }
 
+    /// better-motion: suppress color transitions across the tree during theme swap so surfaces snap cleanly without smearing!
     private void OnCycleTheme(object? sender, RoutedEventArgs e)
     {
         _themeMode = (_themeMode + 1) % 3;
+        Classes.Add("no-transitions");
         if (Application.Current is not null)
         {
             Application.Current.RequestedThemeVariant = _themeMode switch
@@ -299,8 +411,9 @@ public sealed partial class MainWindow : Window
                 _ => ThemeVariant.Default
             };
         }
-        BtnTheme.Content = _themeMode switch { 1 => "Dark", 2 => "Light", _ => "System" };
-        ShowToast($"Theme → {BtnTheme.Content}");
+        SyncThemeButtonVisual();
+        Dispatcher.UIThread.Post(() => Classes.Remove("no-transitions"), DispatcherPriority.Background);
+        ShowToast($"Theme → {TxtTheme.Text}");
     }
 
     private void OnReloadAll(object? sender, RoutedEventArgs e)
@@ -370,6 +483,7 @@ public sealed partial class MainWindow : Window
         bool on = ChkAccel.IsChecked == true;
         _state.EnhancePrecision = on;
         CurveGraph.EnhanceOn = on;
+        CurveGraph.InvalidateVisual();
         Win32Cursor.SetMouseAccel(on);
         ShowToast(on ? "Acceleration: ON" : "Acceleration: OFF");
     }
@@ -389,6 +503,7 @@ public sealed partial class MainWindow : Window
         var p = (CurvePreset)Math.Clamp(CmbCurve.SelectedIndex, 0, 3);
         _state.CurvePreset = p;
         CurveGraph.Preset = p;
+        CurveGraph.InvalidateVisual();
         Win32Cursor.ApplyCurvePreset(p);
         ShowToast($"Curve → {p}");
     }
@@ -588,10 +703,10 @@ public sealed partial class MainWindow : Window
                 Width = 246,
                 Margin = new Thickness(0, 0, 10, 10),
                 Padding = new Thickness(12, 10),
-                CornerRadius = new CornerRadius(9),
+                CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(1),
                 [!Border.BackgroundProperty] = this.GetResourceObservable("WchSubtleBg").ToBinding(),
-                [!Border.BorderBrushProperty] = this.GetResourceObservable(active ? "WchAccent" : "WchCardBorder").ToBinding(),
+                [!Border.BorderBrushProperty] = this.GetResourceObservable(active ? "AccentFillColorDefaultBrush" : "WchCardBorder").ToBinding(),
             };
 
             var stack = new StackPanel { Spacing = 6 };
@@ -612,9 +727,11 @@ public sealed partial class MainWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 FontSize = 11.5,
-                Padding = new Thickness(8, 4),
+                Padding = new Thickness(8, 5),
+                CornerRadius = new CornerRadius(6),
                 IsEnabled = !_isDownloading
             };
+            if (!active) btn.Classes.Add("accent");
             btn.Click += async (_, _) => await DownloadCrossPackAsync(item);
             stack.Children.Add(btn);
 
@@ -684,7 +801,7 @@ public sealed partial class MainWindow : Window
     private async Task<string?> ShowZipPackPickerDialogAsync(List<ZipPackInfo> packs)
     {
         string? result = null;
-        var dlg = new Window
+        var dlg = new AppWindow
         {
             Title = "Choose Cursor Pack in .zip",
             Width = 420,

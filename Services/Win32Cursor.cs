@@ -89,6 +89,7 @@ public static class Win32Cursor
     private const uint SPI_SETACTIVEWNDTRKTIMEOUT = 0x2003;
     private const uint SPI_GETMOUSECLICKLOCKTIME = 0x2008;
     private const uint SPI_SETMOUSECLICKLOCKTIME = 0x2009;
+    private const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
 
     private const int SM_CXDOUBLECLK = 36;
     private const int SM_CYDOUBLECLK = 37;
@@ -205,6 +206,13 @@ public static class Win32Cursor
     {
         using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
         return (k?.GetValue("AppsUseLightTheme") is int v) ? v == 0 : true;
+    }
+
+    /// Reads Windows OS "Animation effects" setting (`SPI_GETCLIENTAREAANIMATION`) for reduced-motion gating.
+    public static bool IsOsAnimationEnabled()
+    {
+        int enabled = 1;
+        return !SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, ref enabled, 0) || enabled != 0;
     }
 
     public static CursorState ReadState()

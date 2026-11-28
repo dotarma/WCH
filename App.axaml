@@ -1,16 +1,47 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sty="using:FluentAvalonia.Styling"
              x:Class="Wch.App"
              RequestedThemeVariant="Default">
     <Application.Styles>
-        <FluentTheme />
+        <sty:FluentAvaloniaTheme PreferSystemTheme="True" PreferUserAccentColor="True" />
 
+        <!-- better-ui: layered elevation shadows in Light, crisp white hairline ring in Dark, concentric radii -->
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource WchCardBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="16,13"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource WchCardShadow}"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.23,1,0.32,1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <Style Selector="Border.card:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorderHover}"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource WchCardShadowHover}"/>
+        </Style>
+
+        <!-- Concentric radius: outer 12px = inner 6px + 6px padding -->
+        <Style Selector="Border.live-card">
+            <Setter Property="Background" Value="{DynamicResource WchCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="BoxShadow" Value="{DynamicResource WchCardShadow}"/>
+        </Style>
+
+        <!-- Pure black/white 10% outline on content preview images (better-ui rule: never tinted/accent outline) -->
+        <Style Selector="Border.img-frame">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WchImageOutline}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="ClipToBounds" Value="True"/>
         </Style>
 
         <Style Selector="Border.pill">
@@ -18,21 +49,38 @@
             <Setter Property="BorderBrush" Value="{DynamicResource WchPillBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Padding" Value="8,2"/>
         </Style>
 
+        <!-- better-motion: tactile press scale 0.96 over 150ms strong ease-out (0.23,1,0.32,1), excluded when disabled -->
+        <Style Selector="Button">
+            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+            <Setter Property="RenderTransform" Value="scale(1)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="0.23,1,0.32,1"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button:pressed:not(:disabled)">
+            <Setter Property="RenderTransform" Value="scale(0.96)"/>
+        </Style>
+
+        <!-- Navigation items: optical padding (2px tighter on icon side: 12px left, 14px right), instant/fast 140ms hover -->
         <Style Selector="Button.nav">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Height" Value="38"/>
-            <Setter Property="Padding" Value="14,0,10,0"/>
+            <Setter Property="Padding" Value="12,0,14,0"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Transitions">
                 <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.14" Easing="0.23,1,0.32,1"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="0.23,1,0.32,1"/>
                 </Transitions>
             </Setter>
         </Style>
@@ -42,12 +90,13 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <Style Selector="Button.subtle">
+        <!-- Icon+Text TitleBar controls: optical 2px tighter padding on leading icon side (8px left, 10px right) -->
+        <Style Selector="Button.tb-btn">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Padding" Value="8,4,10,4"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
 
@@ -56,38 +105,49 @@
             <Setter Property="Padding" Value="10,4"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
+
+        <!-- Suppress transitions cleanly during theme switching (better-motion: prevent theme color smearing) -->
+        <Style Selector="Window.no-transitions Border, Window.no-transitions Button">
+            <Setter Property="Transitions" Value="{x:Null}"/>
+        </Style>
     </Application.Styles>
 
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="WchWindowBg" Color="#E614161D"/>
-                    <SolidColorBrush x:Key="WchStageBg" Color="#CC1B1D26"/>
-                    <SolidColorBrush x:Key="WchCardBg" Color="#E0232631"/>
-                    <SolidColorBrush x:Key="WchCardBorder" Color="#18FFFFFF"/>
-                    <SolidColorBrush x:Key="WchSubtleBg" Color="#12FFFFFF"/>
-                    <SolidColorBrush x:Key="WchNavActive" Color="#19FFFFFF"/>
-                    <SolidColorBrush x:Key="WchAccent" Color="#38BDF8"/>
-                    <SolidColorBrush x:Key="WchAccentText" Color="#7DD3FC"/>
-                    <SolidColorBrush x:Key="WchPillBg" Color="#2038BDF8"/>
-                    <SolidColorBrush x:Key="WchPillBorder" Color="#4238BDF8"/>
-                    <SolidColorBrush x:Key="WchMuted" Color="#9AA4B8"/>
-                    <SolidColorBrush x:Key="WchToastBg" Color="#F2181C27"/>
+                    <SolidColorBrush x:Key="WchWindowBg" Color="#E014161D"/>
+                    <SolidColorBrush x:Key="WchStageBg" Color="#C61B1D26"/>
+                    <SolidColorBrush x:Key="WchCardBg" Color="#D8252834"/>
+                    <SolidColorBrush x:Key="WchCardBorder" Color="#15FFFFFF"/>
+                    <SolidColorBrush x:Key="WchCardBorderHover" Color="#24FFFFFF"/>
+                    <SolidColorBrush x:Key="WchSubtleBg" Color="#10FFFFFF"/>
+                    <SolidColorBrush x:Key="WchNavActive" Color="#18FFFFFF"/>
+                    <SolidColorBrush x:Key="WchImageOutline" Color="#1AFFFFFF"/>
+                    <SolidColorBrush x:Key="WchPillBg" Color="#1CFFFFFF"/>
+                    <SolidColorBrush x:Key="WchPillBorder" Color="#26FFFFFF"/>
+                    <SolidColorBrush x:Key="WchMuted" Color="#9BA5B8"/>
+                    <SolidColorBrush x:Key="WchToastBg" Color="#F21A1E2A"/>
+                    <BoxShadows x:Key="WchCardShadow">0 0 0 0 #00000000</BoxShadows>
+                    <BoxShadows x:Key="WchCardShadowHover">0 2 8 0 #26000000</BoxShadows>
+                    <BoxShadows x:Key="WchToastShadow">0 8 24 0 #66000000</BoxShadows>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="WchWindowBg" Color="#ECF2F5FA"/>
+                    <SolidColorBrush x:Key="WchWindowBg" Color="#EBF2F5FA"/>
                     <SolidColorBrush x:Key="WchStageBg" Color="#DCFFFFFF"/>
-                    <SolidColorBrush x:Key="WchCardBg" Color="#F5FFFFFF"/>
-                    <SolidColorBrush x:Key="WchCardBorder" Color="#180F172A"/>
-                    <SolidColorBrush x:Key="WchSubtleBg" Color="#0C0F172A"/>
-                    <SolidColorBrush x:Key="WchNavActive" Color="#120F172A"/>
-                    <SolidColorBrush x:Key="WchAccent" Color="#0067C0"/>
-                    <SolidColorBrush x:Key="WchAccentText" Color="#005FB8"/>
-                    <SolidColorBrush x:Key="WchPillBg" Color="#160067C0"/>
-                    <SolidColorBrush x:Key="WchPillBorder" Color="#3A0067C0"/>
+                    <SolidColorBrush x:Key="WchCardBg" Color="#FAFFFFFF"/>
+                    <SolidColorBrush x:Key="WchCardBorder" Color="#12000000"/>
+                    <SolidColorBrush x:Key="WchCardBorderHover" Color="#1E000000"/>
+                    <SolidColorBrush x:Key="WchSubtleBg" Color="#0A000000"/>
+                    <SolidColorBrush x:Key="WchNavActive" Color="#10000000"/>
+                    <SolidColorBrush x:Key="WchImageOutline" Color="#1A000000"/>
+                    <SolidColorBrush x:Key="WchPillBg" Color="#0E000000"/>
+                    <SolidColorBrush x:Key="WchPillBorder" Color="#1C000000"/>
                     <SolidColorBrush x:Key="WchMuted" Color="#5B6475"/>
-                    <SolidColorBrush x:Key="WchToastBg" Color="#F8FFFFFF"/>
+                    <SolidColorBrush x:Key="WchToastBg" Color="#FAFFFFFF"/>
+                    <BoxShadows x:Key="WchCardShadow">0 1 2 -1 #10000000, 0 2 4 0 #0A000000</BoxShadows>
+                    <BoxShadows x:Key="WchCardShadowHover">0 1 3 -1 #16000000, 0 3 8 0 #10000000</BoxShadows>
+                    <BoxShadows x:Key="WchToastShadow">0 6 20 0 #22000000</BoxShadows>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

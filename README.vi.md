@@ -3,16 +3,16 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon_512.png" alt="Icon WCH v2.0 Logarithm" width="104"/>
+  <img src="assets/icon_512.png" alt="Icon WCH v2.5 Matrix Logarithm" width="104"/>
 </p>
 
-<h1 align="center">WCH v2.0 - "Logarithm"</h1>
+<h1 align="center">WCH v2.5 - "Matrix Logarithm"</h1>
 
 <p align="center">
-  Công cụ tuỳ chỉnh con trỏ Windows tối giản viết bằng <b>Avalonia UI</b> — chỉnh chuột ẩn, kho tải skin <code>.zip</code> &amp; dòng Cross Series, mở nhanh Additional Cursor Settings, <code>.cur</code>/<code>.ani</code> Lab và <b>CHRD 144Hz+ VSync tích hợp sẵn</b>.
+  Công cụ tuỳ chỉnh con trỏ Windows tối giản dùng <b>FluentAvalonia (WinUI 3)</b> — chỉnh chuột ẩn, kho tải skin <code>.zip</code> &amp; dòng Cross Series, mở nhanh Additional Cursor Settings, <code>.cur</code>/<code>.ani</code> Lab và <b>CHRD 144Hz+ VSync tích hợp sẵn</b>.
 </p>
 
-![Ảnh giao diện WCH v2.0 Logarithm](assets/preview_wch.png)
+![Ảnh giao diện WCH v2.5 Matrix Logarithm](assets/preview_wch.png)
 
 <details>
 <summary>Xem thêm (Light Mode, Skins &amp; Cross Series, CHRD 144Hz+)</summary>
@@ -27,6 +27,7 @@
 
 ## Tính năng chính
 
+- **Giao diện WinUI 3 FluentAvalonia** — Cửa sổ `AppWindow` Windows 11 thật với Mica/Acrylic, tự đồng bộ màu nhấn hệ thống, đổi nhanh System/Dark/Light, bán kính đồng tâm, đổ bóng nổi khối và chuyển động `ease-out` mượt mà tôn trọng cài đặt giảm chuyển động của Windows.
 - **Pointer** — Chỉnh cỡ từng 1px (`16–256 px`), tốc độ chuột Raw 1:1 + đường cong `SmoothMouse` trực quan, độ trễ/vùng Hover, Double-Click theo ms/px, và nút mở nhanh **Additional Cursor Settings (`main.cpl`)**.
 - **Effects & X-Mouse** — Đuôi chuột mở rộng (`0–15`), X-Mouse di chuột tự focus + tự đẩy cửa sổ, ClickLock ms, cuộn ngang, bóng đổ, sonar và phản hồi chạm.
 - **Schemes & 17 Slots** — Đổi scheme tức thì, import thư mục/`.zip` không cần Admin và xem trước trực tiếp 17 slot trên nền Sáng | Tối.
@@ -38,9 +39,7 @@
 
 ## Tải về & Tự build
 
-Tải `wch.exe` tại **[GitHub Releases](https://github.com/dotarma/WCH/releases)** *(yêu cầu Windows 10/11 x64 + .NET 8/9/10 Runtime)*.
-
-Tự build từ mã nguồn (.NET 8 SDK+):
+Tải `wch.exe` tại **[GitHub Releases](https://github.com/dotarma/WCH/releases)** *(Windows 10/11 x64 + .NET 8/9/10 Runtime)*.
 
 ```powershell
 dotnet publish WCH.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish

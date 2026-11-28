@@ -10,9 +10,9 @@
     <ApplicationIcon>assets\wch.ico</ApplicationIcon>
     <AssemblyName>wch</AssemblyName>
     <RootNamespace>Wch</RootNamespace>
-    <Version>2.0.0</Version>
-    <Product>WCH v2.0 - Logarithm</Product>
-    <Description>WCH v2.0 "Logarithm" — Minimal Avalonia UI Windows Cursor Helper</Description>
+    <Version>2.5.0</Version>
+    <Product>WCH v2.5 - Matrix Logarithm</Product>
+    <Description>WCH v2.5 "Matrix Logarithm" — Minimal FluentAvalonia WinUI 3 Windows Cursor Helper</Description>
     <RollForward>Major</RollForward>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
@@ -20,8 +20,8 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.5" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.5" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.5" />
+    <PackageReference Include="FluentAvaloniaUI" Version="2.4.1" />
   </ItemGroup>
 
   <ItemGroup>

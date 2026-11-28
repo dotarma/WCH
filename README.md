@@ -3,16 +3,16 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon_512.png" alt="WCH v2.0 Logarithm Icon" width="104"/>
+  <img src="assets/icon_512.png" alt="WCH v2.5 Matrix Logarithm Icon" width="104"/>
 </p>
 
-<h1 align="center">WCH v2.0 - "Logarithm"</h1>
+<h1 align="center">WCH v2.5 - "Matrix Logarithm"</h1>
 
 <p align="center">
-  Minimal <b>Avalonia UI</b> Windows Cursor Helper — hidden pointer tweaks, Cursor Skins &amp; Cross Series installer, Windows Additional Cursor Settings, <code>.cur</code>/<code>.ani</code> Lab, and built-in <b>CHRD 144Hz+ VSync</b>.
+  Minimal <b>FluentAvalonia (WinUI 3)</b> Windows Cursor Helper — hidden pointer tweaks, Cursor Skins &amp; Cross Series Hub, Windows Additional Cursor Settings, <code>.cur</code>/<code>.ani</code> Lab, and built-in <b>CHRD 144Hz+ VSync</b>.
 </p>
 
-![WCH v2.0 Logarithm Preview](assets/preview_wch.png)
+![WCH v2.5 Matrix Logarithm Preview](assets/preview_wch.png)
 
 <details>
 <summary>More previews (Light Mode, Skins &amp; Cross Series, CHRD 144Hz+)</summary>
@@ -27,6 +27,7 @@
 
 ## Features
 
+- **WinUI 3 FluentAvalonia UI** — Native Windows 11 `AppWindow` with Mica/Acrylic, automatic system accent color sync, System/Dark/Light themes, concentric radii, layered elevation shadows, and interruptible `ease-out` micro-motion respecting OS reduced-motion.
 - **Pointer** — Exact cursor size (`16–256 px`), true 1:1 raw speed + `SmoothMouse` curves with live graph, hover delay/box, double-click ms/drift box, and 1-click **Additional Cursor Settings (`main.cpl`)**.
 - **Effects & X-Mouse** — Extended pointer trails (`0–15`), X-Mouse focus-follows-mouse + auto-raise, ClickLock ms, horizontal scroll tilt, shadow, sonar, and touch feedback.
 - **Schemes & 17 Slots** — Instant scheme switcher, zero-UAC folder/`.zip` import, and live `Light | Dark` slot preview.
@@ -38,9 +39,7 @@
 
 ## Download & Build
 
-Download `wch.exe` from **[GitHub Releases](https://github.com/dotarma/WCH/releases)** *(requires Windows 10/11 x64 + .NET 8/9/10 Desktop Runtime)*.
-
-Build from source (.NET 8 SDK+):
+Download `wch.exe` from **[GitHub Releases](https://github.com/dotarma/WCH/releases)** *(Windows 10/11 x64 + .NET 8/9/10 Runtime)*.
 
 ```powershell
 dotnet publish WCH.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
