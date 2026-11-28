@@ -16,9 +16,21 @@
 
 ## Why WCH?
 
-Built directly on **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (no Electron, no WebView2, no .NET CLR), **WCH** boots natively with Windows 11 **Mica**, custom TitleBar, GPU-accelerated WinUI 3 **Composition `Vector3Transition` / `ScalarTransition` animations**, live cursor rendering, and an interactive real-time acceleration curve visualizer — all in a lightweight standalone `.exe`.
+Built directly on **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (no Electron, no WebView2, no .NET CLR), **WCH** follows **Windows App SDK 1.8+ Fluent Design** standards in a lightweight standalone `.exe` (~440 KB):
 
-![WCH Screenshot](assets/preview_wch.png)
+- **Live SystemBackdrop Switcher**: cycle **Mica Base**, **Mica Alt**, and **Desktop Acrylic** right from the custom Windows 11 TitleBar (`MicaController::IsSupported()` fallback aware).
+- **Adaptive Light / Dark / System Theming**: semantic `ThemeDictionaries`, native Windows 11 accent harmonization (`AccentFillColorDefaultBrush` / `AccentTextFillColorPrimaryBrush`), live `RequestedTheme` switching, automatic OS `ActualThemeChanged` tracking, and `AppWindowTitleBar` caption color sync.
+- **GPU-Accelerated Fluent Motion & Elevation**: Composition implicit transitions (`Vector3Transition`, `ScalarTransition`, `BrushTransition`), staggered `EntranceThemeTransition` + `RepositionThemeTransition` per page, hover scale micro-animations, spinning reload glyph, and `ThemeShadow`-elevated toast notifications.
+- **Accessible & Leak-Free**: `AutomationProperties.Name` across interactive controls, informative Win32 `SPI_*` / Registry `ToolTipService.ToolTip` hints, and deterministic `Window::Closed` timer/event-revoker cleanup.
+
+![WCH Dark Mode Screenshot](assets/preview_wch.png)
+
+<details>
+<summary>Preview Light Mode (adaptive <code>ThemeDictionaries</code> + <code>TitleBarTheme::Light</code>)</summary>
+
+![WCH Light Mode Screenshot](assets/preview_wch_light.png)
+
+</details>
 
 ---
 
@@ -57,10 +69,12 @@ cargo build --release
 .\target\release\wch.exe
 ```
 
-Verify WinUI 3 bootstrap without modifying any settings:
+Verify WinUI 3 bootstrap (Dark or Light) without modifying any settings:
 ```powershell
 .\target\release\wch.exe --smoke-test
+.\target\release\wch.exe --smoke-test --light
 ```
+You can also launch directly into a specific theme with `--dark` or `--light`.
 
 ---
 

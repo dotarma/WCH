@@ -16,9 +16,21 @@
 
 ## Vì sao dùng WCH?
 
-Viết thuần trên **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (không Electron, không WebView2, không .NET CLR), **WCH** chạy thẳng WinUI 3 native với nền **Mica** Windows 11, TitleBar tuỳ biến, hiệu ứng chuyển cảnh GPU **Composition (`Vector3Transition` / `ScalarTransition`)**, xem trước con trỏ đang chạy trực tiếp và biểu đồ đường cong gia tốc động — gói gọn trong một file `.exe` siêu nhẹ.
+Viết thuần trên **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (không Electron, không WebView2, không .NET CLR), **WCH** tuân thủ chuẩn **Fluent Design Windows App SDK 1.8+** gói gọn trong một file `.exe` siêu nhẹ (~440 KB):
 
-![WCH Screenshot](assets/preview_wch.png)
+- **Đổi chất liệu nền trực tiếp trên TitleBar**: chuyển nhanh **Mica Base**, **Mica Alt** và **Desktop Acrylic** (tự động kiểm tra `MicaController::IsSupported()`).
+- **Chế độ Sáng / Tối / Theo hệ thống trực tiếp**: dùng `ThemeDictionaries`, đồng bộ màu nhấn hệ thống Windows 11 (`AccentFillColorDefaultBrush` / `AccentTextFillColorPrimaryBrush`), chuyển `RequestedTheme` tức thì, tự bắt sự kiện `ActualThemeChanged` của OS và đồng bộ màu nút cửa sổ `AppWindowTitleBar`.
+- **Chuyển động Fluent GPU & Đổ bóng chuẩn**: Composition implicit transitions (`Vector3Transition`, `ScalarTransition`, `BrushTransition`), hiệu ứng xuất hiện lệch nhịp `EntranceThemeTransition` + `RepositionThemeTransition` trên từng trang, vi chuyển động phóng nhẹ khi di chuột, xoay 360° nút Reload và thông báo nổi có bóng đổ `ThemeShadow`.
+- **Trợ năng & Quản lý bộ nhớ sạch**: đầy đủ `AutomationProperties.Name`, chú thích `ToolTipService.ToolTip` hiển thị chính xác khóa Win32 `SPI_*` / Registry và giải phóng gọn timer/event khi `Window::Closed`.
+
+![Ảnh giao diện WCH Dark Mode](assets/preview_wch.png)
+
+<details>
+<summary>Xem giao diện Light Mode (tự thích ứng <code>ThemeDictionaries</code> + <code>TitleBarTheme::Light</code>)</summary>
+
+![Ảnh giao diện WCH Light Mode](assets/preview_wch_light.png)
+
+</details>
 
 ---
 
@@ -57,10 +69,12 @@ cargo build --release
 .\target\release\wch.exe
 ```
 
-Kiểm tra khởi chạy WinUI 3 an toàn (không sửa bất kỳ cài đặt nào):
+Kiểm tra khởi chạy WinUI 3 an toàn (Dark hoặc Light, không sửa bất kỳ cài đặt nào):
 ```powershell
 .\target\release\wch.exe --smoke-test
+.\target\release\wch.exe --smoke-test --light
 ```
+Có thể mở thẳng ở chế độ màu mong muốn bằng cờ `--dark` hoặc `--light`.
 
 ---
 
