@@ -1,0 +1,50 @@
+[package]
+name = "wch"
+version = "1.0.0"
+edition = "2024"
+description = "WCH — Windows Cursor Helper: Lightweight WinUI 3 (winui3-rs) toolkit for hidden Windows cursor tweaks, scheme management, and .cur/.ani inspection"
+license = "MIT"
+build = "build.rs"
+
+[dependencies]
+winui3 = { package = "winio-winui3", version = "0.7.0-alpha.8", features = [
+    "Foundation",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_SystemBackdrops",
+    "UI_Dispatching",
+    "UI_Input",
+    "UI_Text",
+    "UI_Windowing",
+    "UI_Xaml",
+    "UI_Xaml_Controls",
+    "UI_Xaml_Controls_Primitives",
+    "UI_Xaml_Input",
+    "UI_Xaml_Interop",
+    "UI_Xaml_Markup",
+    "UI_Xaml_Media",
+    "UI_Xaml_Media_Imaging",
+    "UI_Xaml_Shapes",
+    "UI_Xaml_XamlTypeInfo",
+] }
+windows-core = "0.100"
+windows-numerics = "0.100"
+windows-time = "0.100"
+windows-collections = "0.100"
+windows = { package = "winio-windows-subset", version = "0.3.0-alpha.3", features = [
+    "Foundation",
+    "Storage_Streams",
+    "UI",
+    "UI_Text",
+    "UI_Xaml_Interop",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_WinRT",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
