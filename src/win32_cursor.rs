@@ -242,6 +242,7 @@ unsafe extern "system" {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn ExpandEnvironmentStringsW(lpSrc: *const u16, lpDst: *mut u16, nSize: DWORD) -> DWORD;
+    fn GetModuleHandleW(lpModuleName: *const u16) -> HANDLE;
 }
 
 // ---------------------------------------------------------------------------
@@ -1011,7 +1012,7 @@ pub fn render_cursor_preview_bgra(path_opt: Option<&str>, ocr_id: u32, size: u32
 }
 
 /// Render an `.ico` file onto a transparent premultiplied BGRA buffer for the custom TitleBar icon.
-pub fn render_ico_transparent_bgra(ico_path: &str, size: u32) -> Vec<u8> {
+pub fn render_ico_transparent_bgra(ico_path: Option<&str>, size: u32) -> Vec<u8> {
     let w = size as i32;
     let h = size as i32;
     let mut out = vec![0u8; (size * size * 4) as usize];
@@ -1040,7 +1041,13 @@ pub fn render_ico_transparent_bgra(ico_path: &str, size: u32) -> Vec<u8> {
             let old = SelectObject(mem_dc, hbm);
             let pixels = std::slice::from_raw_parts_mut(bits_ptr as *mut u8, (size * size * 4) as usize);
             pixels.fill(0);
-            let hico = LoadImageW(ptr::null_mut(), wide_z(ico_path).as_ptr(), IMAGE_ICON, w, h, LR_LOADFROMFILE);
+            let mut hico = ico_path
+                .map(|p| LoadImageW(ptr::null_mut(), wide_z(p).as_ptr(), IMAGE_ICON, w, h, LR_LOADFROMFILE))
+                .unwrap_or(ptr::null_mut());
+            if hico.is_null() {
+                let hmod = GetModuleHandleW(ptr::null());
+                hico = LoadImageW(hmod, 1usize as *const u16, IMAGE_ICON, w, h, 0);
+            }
             if !hico.is_null() {
                 DrawIconEx(mem_dc, 0, 0, hico, w, h, 0, ptr::null_mut(), DI_NORMAL);
                 DestroyCursor(hico);

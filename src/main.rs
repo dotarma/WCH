@@ -461,12 +461,11 @@ fn wire_ui(
     };
 
     if let Ok(tb_img) = find_el::<Image>(root, "TitleBarIcon") {
-        if let Some(ico_path) = find_asset_path("wch.ico") {
-            let bgra = render_ico_transparent_bgra(&ico_path.to_string_lossy(), 32);
-            if let Ok(wb) = WriteableBitmap::CreateInstanceWithDimensions(32, 32) {
-                let _ = write_bgra_to_bitmap(&wb, &bgra);
-                let _ = tb_img.SetSource(&wb);
-            }
+        let ico_str = find_asset_path("wch.ico").map(|p| p.to_string_lossy().into_owned());
+        let bgra = render_ico_transparent_bgra(ico_str.as_deref(), 32);
+        if let Ok(wb) = WriteableBitmap::CreateInstanceWithDimensions(32, 32) {
+            let _ = write_bgra_to_bitmap(&wb, &bgra);
+            let _ = tb_img.SetSource(&wb);
         }
     }
 
