@@ -184,6 +184,17 @@ pub const MAIN_XAML: &str = r##"
                             </StackPanel>
                         </Button>
                     </Grid>
+                    <Grid x:Name="NavBg4" CornerRadius="8" Background="Transparent">
+                        <Grid.BackgroundTransition>
+                            <BrushTransition Duration="0:0:0.18"/>
+                        </Grid.BackgroundTransition>
+                        <Button x:Name="NavBtn4" UseSystemFocusVisuals="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="44" Padding="16,0,12,0" CornerRadius="8" Background="Transparent" BorderThickness="0" AutomationProperties.Name="CHRD High Refresh Rate DWM VSync Cursor Daemon">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE945;" FontSize="15"/>
+                                <TextBlock Text="CHRD 144Hz+ VSync" FontSize="13.5"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
             </Grid>
 
@@ -648,6 +659,158 @@ pub const MAIN_XAML: &str = r##"
                                         </Border>
                                     </StackPanel>
                                 </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ==================== PAGE 4: BUILT-IN CHRD (144Hz+ DWM VSYNC) ==================== -->
+                    <ScrollViewer x:Name="Page4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20,24,24">
+                        <ScrollViewer.TranslationTransition>
+                            <Vector3Transition Duration="0:0:0.32"/>
+                        </ScrollViewer.TranslationTransition>
+                        <ScrollViewer.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.24"/>
+                        </ScrollViewer.OpacityTransition>
+
+                        <StackPanel Spacing="14">
+                            <StackPanel.ChildrenTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True" FromVerticalOffset="24"/>
+                                    <RepositionThemeTransition/>
+                                </TransitionCollection>
+                            </StackPanel.ChildrenTransitions>
+
+                            <StackPanel Spacing="2" Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="CHRD — 144Hz+ DWM VSync Engine" FontSize="24" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    <Border Background="{ThemeResource WchBadgeBgBrush}" BorderBrush="{ThemeResource WchBadgeBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="9,3" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ChrdStatusBadge" Text="Idle · Ready" FontSize="11.5" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="Built-in Cursor High-Refresh Daemon bypassing Windows' 60 FPS .ani limit via pre-baked 1bpp hardware XOR frames synced to DwmFlush()." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Card 1: Engine Start / Stop + Live VSync Telemetry -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtChrdHeadline" Text="Measuring Monitor DWM VSync..." FontSize="14.5" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock x:Name="TxtChrdSub" Text="Smart Daemon makes 0 cursor updates during normal pointer movement and auto-restores on Stop or app close." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+
+                                    <Button x:Name="BtnChrdToggle"
+                                            Grid.Column="1"
+                                            Padding="16,8"
+                                            CornerRadius="6"
+                                            FontWeight="SemiBold"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Start or Stop CHRD High Refresh Cursor Daemon"
+                                            ToolTipService.ToolTip="Starts or stops the DwmFlush() VSync hardware XOR cursor loop (always restores Windows cursors cleanly on stop)">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <FontIcon Glyph="&#xE945;" FontSize="13"/>
+                                            <TextBlock x:Name="TxtChrdToggle" Text="Start CHRD Engine" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="BtnChrdSelfTest"
+                                            Grid.Column="2"
+                                            Content="Run Self-Test"
+                                            Padding="14,8"
+                                            CornerRadius="6"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Run Safe CHRD Self Test"
+                                            ToolTipService.ToolTip="Measures DWM VSync Hz and verifies 1bpp mono-XOR CreateCursor handles safely without changing your active cursor"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 2: Hot-Swappable Configuration + Live Hardware XOR Preview -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14">
+                                <Grid ColumnSpacing="20">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="210"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Spacing="10">
+                                        <TextBlock Text="Live Engine Configuration (Hot-Swappable While Running)" FontSize="14.5" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="86"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Mode:" VerticalAlignment="Center" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <ComboBox x:Name="ComboChrdMode" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="CHRD Operating Mode" ToolTipService.ToolTip="Smart Daemon animates Working/Busy/Link/Help on demand; Preview modes test an animation directly on the main pointer">
+                                                <ComboBoxItem Content="Smart Daemon (Working / Busy / Link / Help on Demand)"/>
+                                                <ComboBoxItem Content="Live Preview: Working (Orbital Arc on Main Cursor)"/>
+                                                <ComboBoxItem Content="Live Preview: Busy (Rotating + ↔ × on Main Cursor)"/>
+                                                <ComboBoxItem Content="Live Preview: Link (Breathing Brackets on Main Cursor)"/>
+                                                <ComboBoxItem Content="Live Preview: Help (Floating ? on Main Cursor)"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="86"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Speed Tier:" VerticalAlignment="Center" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <ComboBox x:Name="ComboChrdSpeed" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="CHRD Speed Comparison Tier" ToolTipService.ToolTip="Compare your monitor's native VSync (144/240/360 FPS) live against 60 FPS .ani max and 20 FPS Windows Aero">
+                                                <ComboBoxItem Content="Native DWM VSync (Monitor Max Hz — 144/240/360+ FPS)"/>
+                                                <ComboBoxItem Content="60 FPS (Compare Native .ani Ceiling)"/>
+                                                <ComboBoxItem Content="20 FPS (Compare Stock Windows Aero)"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="86"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Cursor Size:" VerticalAlignment="Center" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <ComboBox x:Name="ComboChrdSize" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0" AutomationProperties.Name="CHRD Cursor Pixel Size" ToolTipService.ToolTip="Auto matches your Windows DPI &amp; CursorBaseSize, or pick an explicit pixel size (32–128 px)">
+                                                <ComboBoxItem Content="Auto (Match Windows DPI &amp; CursorBaseSize)"/>
+                                                <ComboBoxItem Content="32 × 32 px"/>
+                                                <ComboBoxItem Content="48 × 48 px"/>
+                                                <ComboBoxItem Content="64 × 64 px"/>
+                                                <ComboBoxItem Content="96 × 96 px"/>
+                                                <ComboBoxItem Content="128 × 128 px"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <CheckBox x:Name="ChkChrdOutline" Content="Outlined XOR Style (add 1px crisp black border for mid-gray legibility)" AutomationProperties.Name="Toggle CHRD Outlined XOR Style" ToolTipService.ToolTip="Switches between Pure 1bpp Hardware XOR and 1px Black-Outlined Hardware XOR"/>
+                                    </StackPanel>
+
+                                    <!-- Live In-App Hardware XOR Simulation Canvas -->
+                                    <Border Grid.Column="1" Background="{ThemeResource WchPreviewFrameBg}" BorderBrush="{ThemeResource WchPreviewFrameStroke}" BorderThickness="1" CornerRadius="10" Padding="10" VerticalAlignment="Center">
+                                        <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                            <TextBlock Text="HARDWARE XOR PREVIEW" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                                            <Image x:Name="ChrdPreviewImg" Width="148" Height="148" Stretch="Uniform" AutomationProperties.Name="Live CHRD Hardware XOR Cursor Preview"/>
+                                            <TextBlock x:Name="ChrdPreviewCaption" Text="Dark | Light XOR Split" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 3: Diagnostics & Self-Test Readout -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="CHRD Diagnostics &amp; Self-Test Output" FontSize="14.5" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    <Border Background="{ThemeResource WchSubtleBoxBrush}" CornerRadius="8" Padding="12,10">
+                                        <TextBlock x:Name="TxtChrdDetails"
+                                                   Text="Click 'Run Self-Test' to verify DWM VSync Hz and Win32 1bpp mono-XOR HCURSOR baking safely without touching your active cursor, or click 'Start CHRD Engine' to activate Smart Daemon."
+                                                   FontFamily="Cascadia Mono, Consolas"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>

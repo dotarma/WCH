@@ -9,14 +9,18 @@
 <h1 align="center">WCH — Windows Cursor Helper</h1>
 
 <p align="center">
-  Công cụ desktop gọn nhẹ viết bằng <b>Rust + WinUI 3 (<code>winui3-rs</code>)</b>, mở khóa các tuỳ chỉnh con trỏ chuột, đường cong gia tốc, X-Mouse, quản lý scheme và phân tích/patch FPS <code>.cur</code>/<code>.ani</code> mà Windows Settings gốc không cho chỉnh.
+  Công cụ desktop gọn nhẹ viết bằng <b>Rust + WinUI 3 (<code>winui3-rs</code>)</b>, mở khóa các tuỳ chỉnh con trỏ chuột, đường cong gia tốc, X-Mouse, quản lý scheme, phân tích/patch FPS <code>.cur</code>/<code>.ani</code> và <b>tích hợp sẵn CHRD DWM VSync 144Hz/240Hz+</b> — gói gọn trong một file <code>.exe</code> ~500 KB.
 </p>
+
+> [!NOTE]
+> **CHRD hiện đã được đưa trực tiếp vào WCH!**
+> **[CHRD — Cursor High-Refresh Daemon (`dotarma/CHRD`)](https://github.com/dotarma/CHRD)** nay đã được tích hợp sẵn ngay trong tab **CHRD 144Hz+ VSync** của WCH — không cần mở riêng tool CLI nữa. Bạn có thể bật/tắt con trỏ động 144Hz/240Hz/360Hz hardware XOR, so sánh tốc độ trực tiếp (`Native VSync` / `60 FPS` / `20 FPS`), chuyển kiểu `Pure / Outlined XOR` và chạy Self-Test an toàn ngay trong WCH.
 
 ---
 
 ## Vì sao dùng WCH?
 
-Viết thuần trên **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (không Electron, không WebView2, không .NET CLR), **WCH** tuân thủ chuẩn **Fluent Design Windows App SDK 1.8+** gói gọn trong một file `.exe` siêu nhẹ (~440 KB):
+Viết thuần trên **Rust + [`winio-winui3`](https://github.com/compio-rs/winui3-rs)** (không Electron, không WebView2, không .NET CLR), **WCH** tuân thủ chuẩn **Fluent Design Windows App SDK 1.8+** gói gọn trong một file `.exe` siêu nhẹ (~500 KB):
 
 - **Đổi chất liệu nền trực tiếp trên TitleBar**: chuyển nhanh **Mica Base**, **Mica Alt** và **Desktop Acrylic** (tự động kiểm tra `MicaController::IsSupported()`).
 - **Chế độ Sáng / Tối / Theo hệ thống trực tiếp**: dùng `ThemeDictionaries`, đồng bộ màu nhấn hệ thống Windows 11 (`AccentFillColorDefaultBrush` / `AccentTextFillColorPrimaryBrush`), chuyển `RequestedTheme` tức thì, tự bắt sự kiện `ActualThemeChanged` của OS và đồng bộ màu nút cửa sổ `AppWindowTitleBar`.
@@ -57,6 +61,13 @@ Viết thuần trên **Rust + [`winio-winui3`](https://github.com/compio-rs/winu
 - Soi chi tiết cấu trúc nhị phân mọi file `.cur` / `.ani`: các độ phân giải DPI nhúng (`32–256 px`), tọa độ hotspot `(x, y)`, định dạng (`1bpp Hardware XOR`, `32-bit RGBA PNG`, `32-bit BGRA DIB`), số frame, `JifRate` và FPS thực.
 - **Patch tốc độ `.ani` không phá file gốc** — Xuất bản sao `.ani` đổi `JifRate` (ví dụ tăng từ `20 FPS` lên trần **`60 FPS` `JifRate = 1`** chỉ bằng 1 cú bấm).
 
+### 5. Tích hợp sẵn CHRD — Động cơ Con trỏ VSync 144Hz / 240Hz+
+- **[CHRD (`dotarma/CHRD`)](https://github.com/dotarma/CHRD) nay đã được nhúng thẳng vào WCH** — phá trần `60 FPS` (`JifRate = 1`) của định dạng `.ani` Windows bằng cách pre-bake các handle `HCURSOR` 1bpp monochrome hardware XOR (`CreateCursor`) và đồng bộ trực tiếp theo **`DwmFlush()`** VBlank của màn hình (`144Hz`, `240Hz`, `360Hz+`).
+- **Chế độ Smart Daemon** chỉ animate khi con trỏ thực sự đang ở trạng thái động (`Working`, `Busy`, `Link`, `Help`) và thực hiện **0 lần cập nhật** khi di chuột bình thường.
+- **Đổi cấu hình nóng ngay khi đang chạy**: chuyển nhanh Smart Daemon ↔ Live Preview, so sánh nóng `Native VSync` / `60 FPS` / `20 FPS`, chọn cỡ (`Auto / 32–128 px`), bật/tắt viền đen `Outlined XOR`, chạy Self-Test an toàn và tự động khôi phục sạch bộ con trỏ Windows (`SPI_SETCURSORS`) khi dừng hoặc đóng WCH.
+
+![Giao diện tab CHRD 144Hz+ VSync trong WCH](assets/preview_wch_chrd.png)
+
 ---
 
 ## Yêu cầu & Tự build
@@ -69,12 +80,13 @@ cargo build --release
 .\target\release\wch.exe
 ```
 
-Kiểm tra khởi chạy WinUI 3 an toàn (Dark hoặc Light, không sửa bất kỳ cài đặt nào):
+Kiểm tra khởi chạy WinUI 3 hoặc lõi CHRD an toàn (không sửa bất kỳ cài đặt nào):
 ```powershell
 .\target\release\wch.exe --smoke-test
 .\target\release\wch.exe --smoke-test --light
+.\target\release\wch.exe --chrd-self-test
 ```
-Có thể mở thẳng ở chế độ màu mong muốn bằng cờ `--dark` hoặc `--light`.
+Có thể mở thẳng ở chế độ màu hoặc tab mong muốn bằng cờ `--dark`, `--light` hoặc `--page chrd`.
 
 ---
 

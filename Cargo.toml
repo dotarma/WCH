@@ -2,7 +2,7 @@
 name = "wch"
 version = "1.0.0"
 edition = "2024"
-description = "WCH — Windows Cursor Helper: Lightweight WinUI 3 (winui3-rs) toolkit for hidden Windows cursor tweaks, scheme management, and .cur/.ani inspection"
+description = "WCH — Windows Cursor Helper: Lightweight WinUI 3 (winui3-rs) toolkit with built-in CHRD 144Hz+ DWM VSync cursor daemon, hidden Windows tweaks, scheme manager, and .cur/.ani inspector"
 license = "MIT"
 build = "build.rs"
 

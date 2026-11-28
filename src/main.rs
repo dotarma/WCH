@@ -8,6 +8,7 @@
 #![windows_subsystem = "windows"]
 
 mod ani_lab;
+mod chrd_engine;
 mod ui_xaml;
 mod win32_cursor;
 
@@ -42,6 +43,10 @@ use winui3::Microsoft::UI::Xaml::{
 use winui3::{PackageDependency, WindowsAppSDKVersion};
 
 use ani_lab::{CursorInspection, inspect_cursor_file, patch_ani_jif_rate};
+use chrd_engine::{
+    ChrdConfig, ChrdController, ChrdMode, ChrdSpeedTier, render_preview_bgra as render_chrd_preview_bgra,
+    run_self_test as run_chrd_self_test,
+};
 use win32_cursor::{
     CURSOR_ROLES, CursorScheme, CursorState, CurvePreset, apply_curve_preset, apply_scheme,
     expand_env, get_current_slot_paths, import_cursor_folder, list_cursor_schemes,
@@ -349,6 +354,8 @@ struct AppShared {
     theme_mode: UiThemeMode,
     backdrop_mode: BackdropMode,
     reload_angle: f32,
+    chrd: ChrdController,
+    chrd_cfg: ChrdConfig,
 }
 
 #[implement(IApplicationOverrides, IXamlMetadataProvider)]
@@ -356,6 +363,7 @@ struct WchApp {
     provider: XamlControlsXamlMetaDataProvider,
     smoke_ticks: Option<u32>,
     initial_theme: UiThemeMode,
+    initial_page: usize,
     window: Mutex<Option<Window>>,
 }
 
@@ -409,7 +417,7 @@ impl IApplicationOverrides_Impl for WchApp_Impl {
         let is_light = get_element_actual_is_light(&root_fe);
         sync_titlebar_theme(&window, self.initial_theme, is_light);
 
-        wire_ui(&root_fe, &window, self.smoke_ticks, self.initial_theme, actual_backdrop)?;
+        wire_ui(&root_fe, &window, self.smoke_ticks, self.initial_theme, actual_backdrop, self.initial_page)?;
 
         window.Activate()?;
         *self.window.lock().unwrap() = Some(window);
@@ -444,6 +452,7 @@ fn wire_ui(
     smoke_ticks: Option<u32>,
     initial_theme: UiThemeMode,
     initial_backdrop: BackdropMode,
+    initial_page: usize,
 ) -> Result<()> {
     // Store all EventRevokers in a clean lifetime bag released on Window::Closed (zero leaks!)
     let revokers: Arc<Mutex<Vec<SendRevoker>>> = Arc::new(Mutex::new(Vec::new()));
@@ -464,6 +473,8 @@ fn wire_ui(
     let state = CursorState::read_from_system();
     let schemes = list_cursor_schemes();
     let slot_paths = get_current_slot_paths();
+    let init_chrd_cfg = ChrdConfig::default();
+    let init_chrd_report = run_chrd_self_test(init_chrd_cfg);
 
     let shared = Arc::new(Mutex::new(AppShared {
         suppress_events: true,
@@ -475,11 +486,13 @@ fn wire_ui(
         lab_info: None,
         toast_ticks_left: 0,
         anim_tick: 0,
-        active_page: 0,
-        pending_page_reveal: Some(0),
+        active_page: initial_page.min(4),
+        pending_page_reveal: Some(initial_page.min(4)),
         theme_mode: initial_theme,
         backdrop_mode: initial_backdrop,
         reload_angle: 0.0,
+        chrd: ChrdController::new(init_chrd_report.monitor_hz),
+        chrd_cfg: init_chrd_cfg,
     }));
 
     // Lookup controls
@@ -519,9 +532,9 @@ fn wire_ui(
         })?);
     }
 
-    let nav_bgs: Vec<Grid> = (0..4).map(|i| find_el(root, &format!("NavBg{i}"))).collect::<Result<_>>()?;
-    let nav_btns: Vec<Button> = (0..4).map(|i| find_el(root, &format!("NavBtn{i}"))).collect::<Result<_>>()?;
-    let pages: Vec<ScrollViewer> = (0..4).map(|i| find_el(root, &format!("Page{i}"))).collect::<Result<_>>()?;
+    let nav_bgs: Vec<Grid> = (0..5).map(|i| find_el(root, &format!("NavBg{i}"))).collect::<Result<_>>()?;
+    let nav_btns: Vec<Button> = (0..5).map(|i| find_el(root, &format!("NavBtn{i}"))).collect::<Result<_>>()?;
+    let pages: Vec<ScrollViewer> = (0..5).map(|i| find_el(root, &format!("Page{i}"))).collect::<Result<_>>()?;
 
     // Page 0 controls
     let slider_size: Slider = find_el(root, "SliderCursorSize")?;
@@ -574,18 +587,45 @@ fn wire_ui(
     let slider_patch_jif: Slider = find_el(root, "SliderPatchJif")?;
     let val_patch_jif: TextBlock = find_el(root, "ValPatchJif")?;
 
+    // Page 4 (Built-in CHRD 144Hz+ VSync) controls
+    let chrd_status_badge: TextBlock = find_el(root, "ChrdStatusBadge")?;
+    let txt_chrd_headline: TextBlock = find_el(root, "TxtChrdHeadline")?;
+    let txt_chrd_toggle: TextBlock = find_el(root, "TxtChrdToggle")?;
+    let combo_chrd_mode: ComboBox = find_el(root, "ComboChrdMode")?;
+    let combo_chrd_speed: ComboBox = find_el(root, "ComboChrdSpeed")?;
+    let combo_chrd_size: ComboBox = find_el(root, "ComboChrdSize")?;
+    let chk_chrd_outline: CheckBox = find_el(root, "ChkChrdOutline")?;
+    let chrd_preview_img: Image = find_el(root, "ChrdPreviewImg")?;
+    let txt_chrd_details: TextBlock = find_el(root, "TxtChrdDetails")?;
+
+    // Populate initial measured DWM VSync & safe self-test readout on CHRD tab
+    let _ = txt_chrd_headline.SetText(&HSTRING::from(format!(
+        "Monitor DWM VSync: {:.1} Hz ({:.2} ms/frame) · {}×{} px",
+        init_chrd_report.monitor_hz,
+        1000.0 / init_chrd_report.monitor_hz.max(1.0),
+        init_chrd_report.cursor_size,
+        init_chrd_report.cursor_size,
+    )));
+    let _ = chrd_status_badge.SetText(&HSTRING::from(format!(
+        "Idle · {:.0} Hz Ready",
+        init_chrd_report.monitor_hz
+    )));
+    let _ = txt_chrd_details.SetText(&HSTRING::from(init_chrd_report.format_summary()));
+
     // Live Bitmaps
     let wb_live_arrow = WriteableBitmap::CreateInstanceWithDimensions(76, 76)?;
     let wb_live_busy = WriteableBitmap::CreateInstanceWithDimensions(76, 76)?;
     let wb_curve = WriteableBitmap::CreateInstanceWithDimensions(240, 138)?;
     let wb_slot = WriteableBitmap::CreateInstanceWithDimensions(116, 116)?;
     let wb_lab = WriteableBitmap::CreateInstanceWithDimensions(136, 136)?;
+    let wb_chrd = WriteableBitmap::CreateInstanceWithDimensions(148, 148)?;
 
     find_el::<Image>(root, "LiveArrowPreview")?.SetSource(&wb_live_arrow)?;
     find_el::<Image>(root, "LiveBusyPreview")?.SetSource(&wb_live_busy)?;
     find_el::<Image>(root, "CurveCanvasImg")?.SetSource(&wb_curve)?;
     slot_preview_img.SetSource(&wb_slot)?;
     lab_preview_img.SetSource(&wb_lab)?;
+    chrd_preview_img.SetSource(&wb_chrd)?;
 
     // Helper: show ThemeShadow-elevated floating ToastBanner
     let show_toast = {
@@ -903,10 +943,7 @@ fn wire_ui(
         }
     };
 
-    if let Ok(p0_ui) = pages[0].cast::<UIElement>() {
-        let _ = p0_ui.SetOpacity(0.0);
-        let _ = p0_ui.SetTranslation(Vector3 { x: 0.0, y: 18.0, z: 0.0 });
-    }
+    switch_page(initial_page.min(4));
 
     for (idx, btn) in nav_btns.iter().enumerate() {
         let sw = switch_page.clone();
@@ -1481,6 +1518,160 @@ fn wire_ui(
         })?);
     }
 
+    // ---------------- Wire Page 4 Controls (Built-in CHRD 144Hz+ VSync) ----------------
+    {
+        let sh = shared.clone();
+        let badge = chrd_status_badge.clone();
+        let toggle_txt = txt_chrd_toggle.clone();
+        let details = txt_chrd_details.clone();
+        let toast = show_toast.clone();
+        keep(find_el::<Button>(root, "BtnChrdToggle")?.Click(move |_, _| {
+            let (now_running, snap) = {
+                let mut app = sh.lock().unwrap();
+                if app.chrd.is_running() {
+                    app.chrd.stop();
+                    (false, app.chrd.snapshot())
+                } else {
+                    let cfg = app.chrd_cfg;
+                    app.chrd.start(cfg);
+                    (true, app.chrd.snapshot())
+                }
+            };
+            if now_running {
+                let _ = toggle_txt.SetText(&HSTRING::from("Stop & Restore Cursors"));
+                let _ = badge.SetText(&HSTRING::from(format!("Active · {:.0} Hz VSync", snap.effective_hz)));
+                let _ = details.SetText(&HSTRING::from(format!(
+                    "CHRD Engine ACTIVE\n\
+                     DWM VSync Target : {:.1} Hz (Monitor {:.1} Hz)\n\
+                     Cursor Format    : {}×{} px ({})\n\
+                     Auto-Restore     : Guaranteed via SPI_SETCURSORS on Stop or WCH exit",
+                    snap.effective_hz,
+                    snap.monitor_hz,
+                    snap.actual_size,
+                    snap.actual_size,
+                    if snap.outline { "Outlined XOR" } else { "Pure Hardware XOR" },
+                )));
+                toast(&format!("CHRD started at {:.0} Hz DWM VSync!", snap.effective_hz));
+            } else {
+                let _ = toggle_txt.SetText(&HSTRING::from("Start CHRD Engine"));
+                let _ = badge.SetText(&HSTRING::from(format!("Idle · {:.0} Hz Ready", snap.monitor_hz)));
+                let _ = details.SetText(&HSTRING::from("CHRD Engine stopped — Windows cursor scheme restored cleanly via SPI_SETCURSORS."));
+                toast("CHRD stopped & Windows cursors restored");
+            }
+            Ok(())
+        })?);
+    }
+
+    {
+        let sh = shared.clone();
+        let headline = txt_chrd_headline.clone();
+        let details = txt_chrd_details.clone();
+        let toast = show_toast.clone();
+        keep(find_el::<Button>(root, "BtnChrdSelfTest")?.Click(move |_, _| {
+            let cfg = sh.lock().unwrap().chrd_cfg;
+            let report = run_chrd_self_test(cfg);
+            let _ = headline.SetText(&HSTRING::from(format!(
+                "Monitor DWM VSync: {:.1} Hz ({:.2} ms/frame) · {}×{} px",
+                report.monitor_hz,
+                1000.0 / report.monitor_hz.max(1.0),
+                report.cursor_size,
+                report.cursor_size,
+            )));
+            let _ = details.SetText(&HSTRING::from(report.format_summary()));
+            toast(&format!(
+                "CHRD Self-Test {}: {}/{} 1bpp XOR OK @ {:.0} Hz",
+                if report.ok() { "PASSED" } else { "FAILED" },
+                report.verified_handles,
+                report.total_handles,
+                report.monitor_hz
+            ));
+            Ok(())
+        })?);
+    }
+
+    {
+        let sh = shared.clone();
+        let cm = combo_chrd_mode.clone();
+        let toast = show_toast.clone();
+        keep(combo_chrd_mode.SelectionChanged(move |_, _| {
+            let mut app = sh.lock().unwrap();
+            if app.suppress_events { return Ok(()); }
+            let idx = cm.SelectedIndex().unwrap_or(0).max(0) as usize;
+            app.chrd_cfg.mode = ChrdMode::from_index(idx);
+            let cfg = app.chrd_cfg;
+            app.chrd.update_config(cfg);
+            let running = app.chrd.is_running();
+            drop(app);
+            if running {
+                toast("CHRD mode hot-switched live");
+            }
+            Ok(())
+        })?);
+    }
+
+    {
+        let sh = shared.clone();
+        let cs = combo_chrd_speed.clone();
+        let badge = chrd_status_badge.clone();
+        let toast = show_toast.clone();
+        keep(combo_chrd_speed.SelectionChanged(move |_, _| {
+            let mut app = sh.lock().unwrap();
+            if app.suppress_events { return Ok(()); }
+            let idx = cs.SelectedIndex().unwrap_or(0).max(0) as usize;
+            app.chrd_cfg.speed = ChrdSpeedTier::from_index(idx);
+            let cfg = app.chrd_cfg;
+            app.chrd.update_config(cfg);
+            let snap = app.chrd.snapshot();
+            drop(app);
+            if snap.running {
+                let _ = badge.SetText(&HSTRING::from(format!("Active · {:.0} Hz VSync", snap.effective_hz)));
+                toast(&format!("CHRD speed → {:.0} FPS", snap.effective_hz));
+            }
+            Ok(())
+        })?);
+    }
+
+    {
+        let sh = shared.clone();
+        let cz = combo_chrd_size.clone();
+        let toast = show_toast.clone();
+        keep(combo_chrd_size.SelectionChanged(move |_, _| {
+            let mut app = sh.lock().unwrap();
+            if app.suppress_events { return Ok(()); }
+            let sizes = [0usize, 32, 48, 64, 96, 128];
+            let idx = (cz.SelectedIndex().unwrap_or(0).max(0) as usize).min(sizes.len() - 1);
+            app.chrd_cfg.size_px = sizes[idx];
+            let cfg = app.chrd_cfg;
+            app.chrd.update_config(cfg);
+            let running = app.chrd.is_running();
+            drop(app);
+            if running {
+                toast("CHRD cursor size re-baked live");
+            }
+            Ok(())
+        })?);
+    }
+
+    {
+        let sh = shared.clone();
+        let toast = show_toast.clone();
+        let upd = move |outlined: bool| {
+            let mut app = sh.lock().unwrap();
+            if app.suppress_events { return; }
+            app.chrd_cfg.outline = outlined;
+            let cfg = app.chrd_cfg;
+            app.chrd.update_config(cfg);
+            let running = app.chrd.is_running();
+            drop(app);
+            if running {
+                toast(if outlined { "CHRD style → Outlined XOR" } else { "CHRD style → Pure Hardware XOR" });
+            }
+        };
+        let u1 = upd.clone();
+        keep(chk_chrd_outline.Checked(move |_, _| { u1(true); Ok(()) })?);
+        keep(chk_chrd_outline.Unchecked(move |_, _| { upd(false); Ok(()) })?);
+    }
+
     // Sidebar Reload (with smooth 360-deg GPU RotationTransition spin!) & Reset All
     {
         let sh = shared.clone();
@@ -1543,8 +1734,11 @@ fn wire_ui(
     let win_close = window.clone();
     let root_fe_tick = root.clone();
     let pages_anim = pages.clone();
+    let shared_tick = shared.clone();
+    let chrd_badge_tick = chrd_status_badge.clone();
+    let chrd_head_tick = txt_chrd_headline.clone();
     keep(timer.Tick(move |_, _| {
-        let mut app = shared.lock().unwrap();
+        let mut app = shared_tick.lock().unwrap();
         app.anim_tick = app.anim_tick.wrapping_add(1);
         let tick = app.anim_tick;
 
@@ -1578,6 +1772,12 @@ fn wire_ui(
         let curve_preset = app.state.curve_preset;
         let enhance_on = app.state.enhance_precision;
         let active_page = app.active_page;
+        let chrd_cfg = app.chrd_cfg;
+        let chrd_snap = if active_page == 4 && tick % 10 == 0 {
+            Some(app.chrd.snapshot())
+        } else {
+            None
+        };
         drop(app);
 
         if tick == 1 || tick % 20 == 0 {
@@ -1600,6 +1800,25 @@ fn wire_ui(
                 let l_bgra = render_cursor_preview_bgra(Some(&lp.to_string_lossy()), 32514, 136, tick % lab_frames);
                 let _ = write_bgra_to_bitmap(&wb_lab, &l_bgra);
             }
+        } else if active_page == 4 {
+            let step_div = match chrd_cfg.speed {
+                ChrdSpeedTier::NativeVSync => 1u32,
+                ChrdSpeedTier::Cap60 => 1u32,
+                ChrdSpeedTier::Cap20 => 2u32,
+            };
+            let q_tick = (tick / step_div) * step_div;
+            let phase = ((q_tick as f64) / 28.0).fract();
+            let ch_bgra = render_chrd_preview_bgra(chrd_cfg.mode.preview_role(), phase, chrd_cfg.outline, 148);
+            let _ = write_bgra_to_bitmap(&wb_chrd, &ch_bgra);
+            if let Some(snap) = chrd_snap {
+                if snap.running {
+                    let _ = chrd_badge_tick.SetText(&HSTRING::from(format!("Active · {:.0} Hz VSync", snap.effective_hz)));
+                    let _ = chrd_head_tick.SetText(&HSTRING::from(format!(
+                        "CHRD Active: {:.1} Hz VSync · {} handles · {} frames pushed",
+                        snap.effective_hz, snap.total_handles, snap.frames_pushed
+                    )));
+                }
+            }
         }
 
         if let Some(limit) = smoke_ticks {
@@ -1611,10 +1830,12 @@ fn wire_ui(
     })?);
     timer.Start()?;
 
-    // Cleanly stop timer & release all EventRevokers when the window closes (best-practices §5 Memory Management!)
+    // Cleanly stop CHRD engine (restoring Windows cursors!), stop timer & release all EventRevokers on Window::Closed!
     let rev_cleanup = revokers.clone();
     let timer_stop = timer.clone();
+    let shared_close = shared.clone();
     let closed_rev = window.Closed(move |_, _| {
+        shared_close.lock().unwrap().chrd.stop();
         let _ = timer_stop.Stop();
         let drained = std::mem::take(&mut *rev_cleanup.lock().unwrap());
         drop(drained);
@@ -1663,6 +1884,23 @@ fn main() -> Result<()> {
         UiThemeMode::System
     };
 
+    let initial_page = args
+        .windows(2)
+        .find(|w| w[0] == "--page")
+        .map(|w| match w[1].to_ascii_lowercase().as_str() {
+            "chrd" | "4" => 4,
+            "lab" | "3" => 3,
+            "schemes" | "2" => 2,
+            "effects" | "1" => 1,
+            _ => 0,
+        })
+        .unwrap_or(0);
+
+    if args.iter().any(|a| a == "--chrd-self-test") {
+        let rep = run_chrd_self_test(ChrdConfig::default());
+        std::process::exit(if rep.ok() { 0 } else { 1 });
+    }
+
     let _dep = init_windows_app_sdk()?;
 
     Application::Start(&ApplicationInitializationCallback::new(move |_| {
@@ -1671,6 +1909,7 @@ fn main() -> Result<()> {
             provider,
             smoke_ticks,
             initial_theme,
+            initial_page,
             window: Mutex::new(None),
         })?;
         Ok(())
