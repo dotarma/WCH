@@ -1,0 +1,472 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Wch.Controls"
+        x:Class="Wch.MainWindow"
+        Title="WCH v2.0 - &quot;Logarithm&quot;"
+        Icon="avares://wch/assets/wch.ico"
+        Width="1080" Height="740"
+        MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="Mica,AcrylicBlur,None"
+        Background="{DynamicResource WchWindowBg}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="PreferSystemChrome"
+        ExtendClientAreaTitleBarHeightHint="44">
+
+    <Grid RowDefinitions="44,*">
+        <!-- Minimal Windows 11 Title Bar -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,136" Background="Transparent" PointerPressed="TitleBar_PointerPressed">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="14,0,0,0">
+                <Image Source="avares://wch/assets/icon_512.png" Width="20" Height="20"/>
+                <TextBlock Text="WCH" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Border Classes="pill" CornerRadius="10" Padding="7,1">
+                    <TextBlock Text="2.0 · Logarithm" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                </Border>
+                <Border Background="{DynamicResource WchSubtleBg}" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" CornerRadius="10" Padding="8,1">
+                    <TextBlock x:Name="TitleSchemeText" Text="Windows Default" FontSize="11" Foreground="{DynamicResource WchMuted}"/>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button x:Name="BtnWinPointers" Classes="subtle" Content="Win Pointers" ToolTip.Tip="Open Windows Additional Cursor Settings (main.cpl)" Click="OnOpenAdditionalPointers"/>
+                <Button x:Name="BtnBackdrop" Classes="subtle" Content="Mica" ToolTip.Tip="Cycle Window Backdrop (Mica / Acrylic)" Click="OnCycleBackdrop"/>
+                <Button x:Name="BtnTheme" Classes="subtle" Content="System" ToolTip.Tip="Cycle Theme (System / Dark / Light)" Click="OnCycleTheme"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Body: Compact Minimal Nav Rail + Content Stage -->
+        <Grid Grid.Row="1" ColumnDefinitions="208,*">
+            <!-- Left Sidebar -->
+            <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto" Margin="12,8,10,14">
+                <Grid Grid.Row="0">
+                    <Border x:Name="NavPill"
+                            Width="3" Height="20" CornerRadius="2"
+                            Background="{DynamicResource WchAccent}"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Margin="3,9,0,0">
+                        <Border.Transitions>
+                            <Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+
+                    <StackPanel Spacing="4">
+                        <Button x:Name="Nav0" Classes="nav active" Content="Pointer" Tag="0" Click="OnNavClick"/>
+                        <Button x:Name="Nav1" Classes="nav" Content="Effects" Tag="1" Click="OnNavClick"/>
+                        <Button x:Name="Nav2" Classes="nav" Content="Schemes" Tag="2" Click="OnNavClick"/>
+                        <Button x:Name="Nav3" Classes="nav" Content="Skins" Tag="3" Click="OnNavClick"/>
+                        <Button x:Name="Nav4" Classes="nav" Content="Lab" Tag="4" Click="OnNavClick"/>
+                        <Button x:Name="Nav5" Classes="nav" Content="CHRD 144Hz+" Tag="5" Click="OnNavClick"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Compact Live Pointer Card -->
+                <Border Grid.Row="2" Classes="card" Padding="10">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="LIVE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource WchMuted}" VerticalAlignment="Center"/>
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource WchAccent}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border CornerRadius="8" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" Background="{DynamicResource WchSubtleBg}" Padding="5">
+                            <Grid ColumnDefinitions="*,5,*">
+                                <Image x:Name="ImgLiveArrow" Grid.Column="0" Width="74" Height="74" Stretch="Uniform"/>
+                                <Image x:Name="ImgLiveBusy" Grid.Column="2" Width="74" Height="74" Stretch="Uniform"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="TxtLiveSummary" Text="32px · 10/20" FontSize="11" Foreground="{DynamicResource WchMuted}" HorizontalAlignment="Center"/>
+                        <Grid ColumnDefinitions="*,6,*">
+                            <Button Grid.Column="0" Content="Reload" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" Click="OnReloadAll"/>
+                            <Button Grid.Column="2" Content="Reset" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" Click="OnResetAll"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Content Stage + Floating Toast -->
+            <Grid Grid.Column="1" Margin="2,4,14,14">
+                <Border Background="{DynamicResource WchStageBg}" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" CornerRadius="12">
+                    <Grid>
+                        <!-- PAGE 0: POINTER -->
+                        <ScrollViewer x:Name="Page0" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820" HorizontalAlignment="Stretch">
+                                <TextBlock Text="Pointer" FontSize="22" FontWeight="SemiBold"/>
+
+                                <Border Classes="card">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Cursor Size" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="pill">
+                                                <TextBlock x:Name="ValSize" Text="32 px" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Border>
+                                        </Grid>
+                                        <Slider x:Name="SlSize" Minimum="16" Maximum="256" Value="32" ValueChanged="OnSizeChanged"/>
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Classes="chip" Margin="0,0,6,0" Content="24 px" Tag="24" Click="OnSizePreset"/>
+                                            <Button Classes="chip" Margin="0,0,6,0" Content="32 px" Tag="32" Click="OnSizePreset"/>
+                                            <Button Classes="chip" Margin="0,0,6,0" Content="48 px" Tag="48" Click="OnSizePreset"/>
+                                            <Button Classes="chip" Margin="0,0,6,0" Content="64 px" Tag="64" Click="OnSizePreset"/>
+                                            <Button Classes="chip" Margin="0,0,6,0" Content="96 px" Tag="96" Click="OnSizePreset"/>
+                                            <Button Classes="chip" Content="128 px" Tag="128" Click="OnSizePreset"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,18,240">
+                                        <StackPanel Grid.Column="0" Spacing="8">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Speed &amp; Acceleration" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <Border Grid.Column="1" Classes="pill">
+                                                    <TextBlock x:Name="ValSpeed" Text="10/20 · 1.00×" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                                </Border>
+                                            </Grid>
+                                            <Slider x:Name="SlSpeed" Minimum="1" Maximum="20" Value="10" ValueChanged="OnSpeedChanged"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <CheckBox x:Name="ChkAccel" Content="Enhance Pointer Precision" IsCheckedChanged="OnAccelChanged"/>
+                                                <Button Grid.Column="1" Classes="chip" Content="Raw 1:1" Click="OnApplyRaw1to1"/>
+                                            </Grid>
+                                            <ComboBox x:Name="CmbCurve" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnCurveChanged">
+                                                <ComboBoxItem Content="Windows Default"/>
+                                                <ComboBoxItem Content="Linear 1:1 (MarkC)"/>
+                                                <ComboBoxItem Content="Precision Low-Sens"/>
+                                                <ComboBoxItem Content="Fast Flick"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" CornerRadius="8" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" Padding="6" Background="{DynamicResource WchSubtleBg}">
+                                            <ctrl:CurveGraphControl x:Name="CurveGraph" Width="226" Height="132"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <Grid ColumnDefinitions="*,12,*">
+                                    <Border Grid.Column="0" Classes="card">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Hover" FontSize="14" FontWeight="SemiBold"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Delay" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValHoverMs" Grid.Column="1" Text="400 ms" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlHoverMs" Minimum="50" Maximum="1500" Value="400" ValueChanged="OnHoverChanged"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Box" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValHoverBox" Grid.Column="1" Text="4 × 4 px" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlHoverBox" Minimum="1" Maximum="32" Value="4" ValueChanged="OnHoverChanged"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="2" Classes="card">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Double-Click" FontSize="14" FontWeight="SemiBold"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Interval" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValDblMs" Grid.Column="1" Text="500 ms" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlDblMs" Minimum="100" Maximum="900" Value="500" ValueChanged="OnDblClickChanged"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Drift Box" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValDblBox" Grid.Column="1" Text="4 × 4 px" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlDblBox" Minimum="1" Maximum="32" Value="4" ValueChanged="OnDblClickChanged"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="Windows Settings" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                            <Button Classes="chip" Content="Additional Pointers (main.cpl)" Click="OnOpenAdditionalPointers"/>
+                                            <Button Classes="chip" Content="Win11 Pointer" Click="OnOpenWin11Pointer"/>
+                                            <Button Classes="chip" Content="Cursors Folder" Click="OnOpenCursorsFolder"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- PAGE 1: EFFECTS -->
+                        <ScrollViewer x:Name="Page1" IsVisible="False" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820">
+                                <TextBlock Text="Effects &amp; X-Mouse" FontSize="22" FontWeight="SemiBold"/>
+
+                                <Border Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,6,Auto,6,Auto">
+                                            <CheckBox x:Name="ChkShadow" Grid.Row="0" Grid.Column="0" Content="Pointer Shadow" IsCheckedChanged="OnEffectToggle"/>
+                                            <CheckBox x:Name="ChkSonar" Grid.Row="0" Grid.Column="2" Content="Ctrl Sonar Ping" IsCheckedChanged="OnEffectToggle"/>
+                                            <CheckBox x:Name="ChkVanish" Grid.Row="2" Grid.Column="0" Content="Hide While Typing" IsCheckedChanged="OnEffectToggle"/>
+                                            <CheckBox x:Name="ChkSnap" Grid.Row="2" Grid.Column="2" Content="Snap To Default Button" IsCheckedChanged="OnEffectToggle"/>
+                                            <CheckBox x:Name="ChkContact" Grid.Row="4" Grid.Column="0" Content="Touch Contact Viz" IsCheckedChanged="OnTouchToggle"/>
+                                            <CheckBox x:Name="ChkGesture" Grid.Row="4" Grid.Column="2" Content="Pen &amp; Touch Gestures" IsCheckedChanged="OnTouchToggle"/>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Pointer Trails (0–15)" FontSize="12.5" Foreground="{DynamicResource WchMuted}"/>
+                                            <TextBlock x:Name="ValTrails" Grid.Column="1" Text="Off" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                        </Grid>
+                                        <Slider x:Name="SlTrails" Minimum="0" Maximum="15" Value="0" ValueChanged="OnTrailsChanged"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="X-Mouse" FontSize="14" FontWeight="SemiBold"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="20">
+                                            <CheckBox x:Name="ChkXTrack" Content="Focus Follows Mouse" IsCheckedChanged="OnXMouseChanged"/>
+                                            <CheckBox x:Name="ChkXRaise" Content="Auto-Raise Window" IsCheckedChanged="OnXMouseChanged"/>
+                                        </StackPanel>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Activation Delay" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                            <TextBlock x:Name="ValXDelay" Grid.Column="1" Text="0 ms" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                        </Grid>
+                                        <Slider x:Name="SlXDelay" Minimum="0" Maximum="1000" Value="0" ValueChanged="OnXMouseSliderChanged"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Grid ColumnDefinitions="*,12,*">
+                                    <Border Grid.Column="0" Classes="card">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="ClickLock" FontSize="14" FontWeight="SemiBold"/>
+                                            <CheckBox x:Name="ChkClickLock" Content="Enable ClickLock" IsCheckedChanged="OnClickLockChanged"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Hold Time" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValClickLock" Grid.Column="1" Text="1200 ms" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlClickLock" Minimum="200" Maximum="2500" Value="1200" ValueChanged="OnClickLockSliderChanged"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="2" Classes="card">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="Scroll" FontSize="14" FontWeight="SemiBold"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Vertical Lines" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValScrollV" Grid.Column="1" Text="3 lines" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlScrollV" Minimum="1" Maximum="20" Value="3" ValueChanged="OnScrollChanged"/>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="Horizontal Tilt" FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                                <TextBlock x:Name="ValScrollH" Grid.Column="1" Text="3 chars" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                            </Grid>
+                                            <Slider x:Name="SlScrollH" Minimum="1" Maximum="20" Value="3" ValueChanged="OnScrollChanged"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- PAGE 2: SCHEMES -->
+                        <ScrollViewer x:Name="Page2" IsVisible="False" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Schemes &amp; 17 Slots" FontSize="22" FontWeight="SemiBold"/>
+                                    <Button Grid.Column="1" Classes="chip" Content="Additional Pointers (main.cpl)" Click="OnOpenAdditionalPointers"/>
+                                </Grid>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,8,Auto,8,Auto,8,Auto,8,Auto">
+                                        <ComboBox x:Name="CmbSchemes" Grid.Column="0" HorizontalAlignment="Stretch"/>
+                                        <Button Grid.Column="2" Content="Apply" Click="OnApplyScheme"/>
+                                        <Button Grid.Column="4" Content="Folder..." Click="OnImportFolder"/>
+                                        <Button Grid.Column="6" Content=".zip..." Click="OnImportLocalZip"/>
+                                        <Button Grid.Column="8" Content="Default" Click="OnRestoreDefaultScheme"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,16,160">
+                                        <StackPanel Grid.Column="0" Spacing="10">
+                                            <ComboBox x:Name="CmbSlotRole" HorizontalAlignment="Stretch" SelectionChanged="OnSlotRoleChanged"/>
+                                            <Border Background="{DynamicResource WchSubtleBg}" CornerRadius="6" Padding="10,7">
+                                                <TextBlock x:Name="TxtSlotPath" Text="(System Default)" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap"/>
+                                            </Border>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button Content="Browse..." Click="OnReplaceSlot"/>
+                                                <Button Content="Inspect in Lab" Click="OnInspectSlotInLab"/>
+                                                <Button Content="Reset Slot" Click="OnClearSlot"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" CornerRadius="10" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" Background="{DynamicResource WchSubtleBg}" Padding="10">
+                                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                                <Image x:Name="ImgSlotPreview" Width="116" Height="116" Stretch="Uniform"/>
+                                                <TextBlock x:Name="TxtSlotName" Text="Normal Select" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- PAGE 3: SKINS (.ZIP & CROSS SERIES) -->
+                        <ScrollViewer x:Name="Page3" IsVisible="False" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="Skins &amp; Cross Series" FontSize="22" FontWeight="SemiBold"/>
+                                        <Border Classes="pill" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtCatalogCount" Text="56 packs" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Import Local .zip..." Click="OnImportLocalZip"/>
+                                </Grid>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,8,Auto">
+                                        <TextBox x:Name="TxtZipUrl" Grid.Column="0" Watermark="https://... direct .zip cursor skin URL"/>
+                                        <Button x:Name="BtnDownloadZipUrl" Grid.Column="2" Content="Install .zip URL" Click="OnInstallZipUrl"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border x:Name="DlProgressCard" Classes="card" IsVisible="False">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock x:Name="TxtDlStatus" Text="Downloading..." FontSize="12.5" FontWeight="SemiBold"/>
+                                        <ProgressBar x:Name="PbDownload" Minimum="0" Maximum="17" Value="0" Height="6"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*,8,Auto">
+                                            <TextBox x:Name="TxtSkinSearch" Grid.Column="0" Watermark="Search Crossquare, CrossPixel, Invert, StarCross..." TextChanged="OnSkinFilterChanged"/>
+                                            <ComboBox x:Name="CmbSeriesFilter" Grid.Column="2" Width="170" SelectedIndex="0" SelectionChanged="OnSkinFilterChanged">
+                                                <ComboBoxItem Content="All Series"/>
+                                                <ComboBoxItem Content="Invert"/>
+                                                <ComboBoxItem Content="Standard"/>
+                                                <ComboBoxItem Content="NoShadows"/>
+                                                <ComboBoxItem Content="NoBorders"/>
+                                                <ComboBoxItem Content="NoShadows+Borders"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <WrapPanel x:Name="SkinsWrapPanel" Orientation="Horizontal"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- PAGE 4: LAB -->
+                        <ScrollViewer x:Name="Page4" IsVisible="False" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820">
+                                <TextBlock Text=".cur / .ani Lab" FontSize="22" FontWeight="SemiBold"/>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="156,16,*">
+                                        <Border Grid.Column="0" CornerRadius="10" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" Background="{DynamicResource WchSubtleBg}" Padding="8" VerticalAlignment="Top">
+                                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                                <Image x:Name="ImgLabPreview" Width="128" Height="128" Stretch="Uniform"/>
+                                                <TextBlock x:Name="TxtLabBadge" Text="No file" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="2" Spacing="10">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button Content="Open File..." Click="OnLabPickFile"/>
+                                                <Button Content="Active Busy" Click="OnLabLoadBusy"/>
+                                                <Button Content="Active Working" Click="OnLabLoadWorking"/>
+                                            </StackPanel>
+                                            <Border Background="{DynamicResource WchSubtleBg}" CornerRadius="8" Padding="10,8">
+                                                <TextBlock x:Name="TxtLabDetails" Text="Pick a .cur or .ani file to inspect." FontFamily="Cascadia Mono, Consolas" FontSize="11.5" TextWrapping="Wrap"/>
+                                            </Border>
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="Patch .ani JifRate" FontSize="13" FontWeight="SemiBold"/>
+                                                    <TextBlock x:Name="ValPatchJif" Grid.Column="1" Text="1 (60 FPS)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                                </Grid>
+                                                <Slider x:Name="SlPatchJif" Minimum="1" Maximum="10" Value="1" ValueChanged="OnPatchJifChanged"/>
+                                                <Button Content="Save Patched .ani..." HorizontalAlignment="Left" Click="OnLabPatchSave"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- PAGE 5: CHRD -->
+                        <ScrollViewer x:Name="Page5" IsVisible="False" Padding="22,18,22,22">
+                            <StackPanel Spacing="12" MaxWidth="820">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="CHRD 144Hz+ VSync" FontSize="22" FontWeight="SemiBold"/>
+                                    <Border Classes="pill" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtChrdBadge" Text="Idle" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource WchAccentText}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtChrdHead" Text="DWM VSync Ready" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock Text="DwmFlush() 1bpp Hardware XOR · Auto-restores on Stop or close." FontSize="12" Foreground="{DynamicResource WchMuted}"/>
+                                        </StackPanel>
+                                        <Button x:Name="BtnChrdToggle" Grid.Column="2" Content="Start CHRD" Padding="14,6" FontWeight="SemiBold" Click="OnChrdToggle"/>
+                                        <Button Grid.Column="4" Content="Self-Test" Padding="12,6" Click="OnChrdSelfTest"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <Grid ColumnDefinitions="*,16,176">
+                                        <StackPanel Grid.Column="0" Spacing="8">
+                                            <Grid ColumnDefinitions="82,8,*">
+                                                <TextBlock Text="Mode" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource WchMuted}"/>
+                                                <ComboBox x:Name="CmbChrdMode" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnChrdConfigChanged">
+                                                    <ComboBoxItem Content="Smart Daemon (On Demand)"/>
+                                                    <ComboBoxItem Content="Preview: Working"/>
+                                                    <ComboBoxItem Content="Preview: Busy"/>
+                                                    <ComboBoxItem Content="Preview: Link"/>
+                                                    <ComboBoxItem Content="Preview: Help"/>
+                                                </ComboBox>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="82,8,*">
+                                                <TextBlock Text="Speed" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource WchMuted}"/>
+                                                <ComboBox x:Name="CmbChrdSpeed" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnChrdConfigChanged">
+                                                    <ComboBoxItem Content="Native DWM VSync (Max Hz)"/>
+                                                    <ComboBoxItem Content="60 FPS (.ani Max Compare)"/>
+                                                    <ComboBoxItem Content="20 FPS (Aero Compare)"/>
+                                                </ComboBox>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="82,8,*">
+                                                <TextBlock Text="Size" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource WchMuted}"/>
+                                                <ComboBox x:Name="CmbChrdSize" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnChrdConfigChanged">
+                                                    <ComboBoxItem Content="Auto (DPI Match)"/>
+                                                    <ComboBoxItem Content="32 × 32 px"/>
+                                                    <ComboBoxItem Content="48 × 48 px"/>
+                                                    <ComboBoxItem Content="64 × 64 px"/>
+                                                    <ComboBoxItem Content="96 × 96 px"/>
+                                                    <ComboBoxItem Content="128 × 128 px"/>
+                                                </ComboBox>
+                                            </Grid>
+                                            <CheckBox x:Name="ChkChrdOutline" Content="Outlined XOR (1px black rim)" IsCheckedChanged="OnChrdConfigChanged"/>
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2" CornerRadius="10" BorderBrush="{DynamicResource WchCardBorder}" BorderThickness="1" Background="{DynamicResource WchSubtleBg}" Padding="8" VerticalAlignment="Center">
+                                            <Image x:Name="ImgChrdPreview" Width="148" Height="148" Stretch="Uniform"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <Border Classes="card">
+                                    <TextBlock x:Name="TxtChrdDetails" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Floating Toast -->
+                        <Border x:Name="ToastBanner"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Margin="0,0,18,16" Padding="12,7" CornerRadius="8"
+                                Background="{DynamicResource WchToastBg}"
+                                BorderBrush="{DynamicResource WchPillBorder}" BorderThickness="1"
+                                Opacity="0" IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.2"/>
+                                </Transitions>
+                            </Border.Transitions>
+                            <TextBlock x:Name="TxtToast" Text="Done" FontSize="12" FontWeight="SemiBold"/>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,95 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Wch.App"
+             RequestedThemeVariant="Default">
+    <Application.Styles>
+        <FluentTheme />
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource WchCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,13"/>
+        </Style>
+
+        <Style Selector="Border.pill">
+            <Setter Property="Background" Value="{DynamicResource WchPillBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WchPillBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="8,3"/>
+        </Style>
+
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="14,0,10,0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <Style Selector="Button.nav.active">
+            <Setter Property="Background" Value="{DynamicResource WchNavActive}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style Selector="Button.subtle">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WchCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+
+        <Style Selector="Button.chip">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WchWindowBg" Color="#E614161D"/>
+                    <SolidColorBrush x:Key="WchStageBg" Color="#CC1B1D26"/>
+                    <SolidColorBrush x:Key="WchCardBg" Color="#E0232631"/>
+                    <SolidColorBrush x:Key="WchCardBorder" Color="#18FFFFFF"/>
+                    <SolidColorBrush x:Key="WchSubtleBg" Color="#12FFFFFF"/>
+                    <SolidColorBrush x:Key="WchNavActive" Color="#19FFFFFF"/>
+                    <SolidColorBrush x:Key="WchAccent" Color="#38BDF8"/>
+                    <SolidColorBrush x:Key="WchAccentText" Color="#7DD3FC"/>
+                    <SolidColorBrush x:Key="WchPillBg" Color="#2038BDF8"/>
+                    <SolidColorBrush x:Key="WchPillBorder" Color="#4238BDF8"/>
+                    <SolidColorBrush x:Key="WchMuted" Color="#9AA4B8"/>
+                    <SolidColorBrush x:Key="WchToastBg" Color="#F2181C27"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WchWindowBg" Color="#ECF2F5FA"/>
+                    <SolidColorBrush x:Key="WchStageBg" Color="#DCFFFFFF"/>
+                    <SolidColorBrush x:Key="WchCardBg" Color="#F5FFFFFF"/>
+                    <SolidColorBrush x:Key="WchCardBorder" Color="#180F172A"/>
+                    <SolidColorBrush x:Key="WchSubtleBg" Color="#0C0F172A"/>
+                    <SolidColorBrush x:Key="WchNavActive" Color="#120F172A"/>
+                    <SolidColorBrush x:Key="WchAccent" Color="#0067C0"/>
+                    <SolidColorBrush x:Key="WchAccentText" Color="#005FB8"/>
+                    <SolidColorBrush x:Key="WchPillBg" Color="#160067C0"/>
+                    <SolidColorBrush x:Key="WchPillBorder" Color="#3A0067C0"/>
+                    <SolidColorBrush x:Key="WchMuted" Color="#5B6475"/>
+                    <SolidColorBrush x:Key="WchToastBg" Color="#F8FFFFFF"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
