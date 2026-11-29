@@ -10,9 +10,9 @@
     <ApplicationIcon>assets\wch.ico</ApplicationIcon>
     <AssemblyName>wch</AssemblyName>
     <RootNamespace>Wch</RootNamespace>
-    <Version>2.5.0</Version>
+    <Version>2.5.1</Version>
     <Product>WCH v2.5 - Matrix Logarithm</Product>
-    <Description>WCH v2.5 "Matrix Logarithm" — Minimal FluentAvalonia WinUI 3 Windows Cursor Helper</Description>
+    <Description>WCH v2.5 "Matrix Logarithm" — Minimal FluentAvalonia WinUI 3 Windows Cursor Helper with Gemini Agent &amp; CHRD 144Hz+</Description>
     <RollForward>Major</RollForward>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

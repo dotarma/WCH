@@ -1,7 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -35,6 +38,9 @@ public sealed partial class MainWindow : AppWindow
 
     private readonly ChrdEngine _chrd;
     private readonly ChrdSelfTestReport _initChrdReport;
+    private readonly GeminiAgentService _gemini = new();
+    private bool _isGeminiBusy;
+    private bool _isExplorerRestarting;
 
     private readonly WriteableBitmap _wbArrow = Win32Cursor.CreateBitmap(76);
     private readonly WriteableBitmap _wbBusy = Win32Cursor.CreateBitmap(76);
@@ -51,7 +57,7 @@ public sealed partial class MainWindow : AppWindow
     private int _themeMode;    // 0 = System, 1 = Dark, 2 = Light
 
     private readonly Button[] _navBtns;
-    private readonly ScrollViewer[] _pages;
+    private readonly Control[] _pages;
     private static readonly int[] ChrdSizes = [0, 32, 48, 64, 96, 128];
 
     public MainWindow()
@@ -63,8 +69,8 @@ public sealed partial class MainWindow : AppWindow
         TitleBar.TitleBarHitTestType = TitleBarHitTestType.Complex;
         TitleBar.Height = 46;
 
-        _navBtns = [Nav0, Nav1, Nav2, Nav3, Nav4, Nav5];
-        _pages = [Page0, Page1, Page2, Page3, Page4, Page5];
+        _navBtns = [Nav0, Nav1, Nav2, Nav3, Nav4, Nav5, Nav6];
+        _pages = [Page0, Page1, Page2, Page3, Page4, Page5, Page6];
 
         ImgLiveArrow.Source = _wbArrow;
         ImgLiveBusy.Source = _wbBusy;
@@ -86,6 +92,8 @@ public sealed partial class MainWindow : AppWindow
         PopulateChrdInit();
         RebuildSkinCards();
         LoadInitialLabFile();
+        InitGeminiAgent();
+        ApplyLanguage();
 
         int initPage = Program.InitialPage switch
         {
@@ -94,6 +102,7 @@ public sealed partial class MainWindow : AppWindow
             "skins" or "cross" or "3" => 3,
             "lab" or "4" => 4,
             "chrd" or "5" => 5,
+            "gemini" or "agent" or "ai" or "6" => 6,
             _ => 0
         };
         // better-motion: skip state animations on first render!
@@ -416,6 +425,75 @@ public sealed partial class MainWindow : AppWindow
         ShowToast($"Theme → {TxtTheme.Text}");
     }
 
+    private void OnToggleLanguage(object? sender, RoutedEventArgs e)
+    {
+        AppStrings.ToggleLang();
+        ApplyLanguage();
+        if (!_gemini.HasConversation && GeminiChatFeed.Children.Count <= 1)
+            ResetGeminiFeedWithWelcome();
+        ShowToast(AppStrings.T("Language → English", "Ngôn ngữ → Tiếng Việt"));
+    }
+
+    private void ApplyLanguage()
+    {
+        TxtLang.Text = AppStrings.IsVi ? "VI" : "EN";
+
+        TxtNav0.Text = AppStrings.T("Pointer", "Con trỏ");
+        TxtNav1.Text = AppStrings.T("Effects", "Hiệu ứng");
+        TxtNav2.Text = AppStrings.T("Schemes", "Bộ con trỏ");
+        TxtNav3.Text = AppStrings.T("Skins", "Kho Skin");
+        TxtNav4.Text = AppStrings.T("Lab", "Soi .cur/.ani");
+        TxtNav5.Text = "CHRD 144Hz+";
+        TxtNav6.Text = "Gemini Agent";
+
+        TxtQuickReload.Text = AppStrings.T("Reload", "Tải lại");
+        BtnQuickReset.Content = AppStrings.T("Reset", "Mặc định");
+        TxtQuickExplorer.Text = AppStrings.T("Restart Explorer", "Khởi động lại Explorer");
+
+        TxtApplyTitle.Text = AppStrings.T("Apply Changes & System", "Áp dụng thay đổi & Hệ thống");
+        TxtApplyDesc.Text = AppStrings.T(
+            "Restart Explorer for instant shell refresh, or reboot Windows for full kernel/DWM apply.",
+            "Khởi động lại Explorer để làm mới thanh tác vụ/shell tức thì, hoặc khởi động lại máy để áp dụng toàn hệ thống.");
+        TxtRestartExplorerBtn.Text = AppStrings.T("Restart Explorer", "Khởi động lại Explorer");
+        TxtRestartPcBtn.Text = AppStrings.T("Restart PC...", "Khởi động lại máy...");
+        BtnCancelReboot.Content = AppStrings.T("Cancel Reboot", "Huỷ hẹn giờ");
+        TxtWinSettingsTitle.Text = AppStrings.T("Windows Settings", "Cài đặt Windows");
+
+        BtnGeminiNewChat.Content = AppStrings.T("New Chat", "Đoạn chat mới");
+        TxtGeminiKeyTitle.Text = AppStrings.T(
+            "Gemini API Key (Encrypted via Windows DPAPI)",
+            "Gemini API Key (Mã hoá an toàn bằng Windows DPAPI)");
+        TxtGeminiApiKey.Watermark = AppStrings.T(
+            "AIza... (or set GEMINI_API_KEY env var)",
+            "AIza... (hoặc đặt biến môi trường GEMINI_API_KEY)");
+        BtnGeminiSaveKey.Content = AppStrings.T("Save Key", "Lưu khóa");
+        BtnGeminiClearKey.Content = AppStrings.T("Clear", "Xoá");
+
+        BtnQuickPrompt1.Content = AppStrings.T("48px + Raw 1:1", "Cỡ 48px + Raw 1:1");
+        BtnQuickPrompt1.Tag = AppStrings.T(
+            "Set cursor size to 48px and apply Raw 1:1 mouse settings.",
+            "Đặt cỡ con trỏ 48px và áp dụng Raw 1:1 cho mình.");
+        BtnQuickPrompt2.Content = AppStrings.T("Install Proximity Square", "Cài Proximity Square");
+        BtnQuickPrompt2.Tag = AppStrings.T(
+            "Install and apply Proximity Dot Square White.",
+            "Cài và áp dụng bộ Proximity Dot Square White cho mình.");
+        BtnQuickPrompt3.Content = AppStrings.T("Start CHRD 144Hz+", "Bật CHRD 144Hz+");
+        BtnQuickPrompt3.Tag = AppStrings.T(
+            "Run CHRD self-test and start CHRD 144Hz+ VSync.",
+            "Chạy self-test rồi bật CHRD 144Hz+ giúp mình.");
+        BtnQuickPrompt4.Content = AppStrings.T("Restart Explorer", "Restart Explorer");
+        BtnQuickPrompt4.Tag = AppStrings.T(
+            "Restart Windows Explorer to apply cursor changes immediately.",
+            "Restart Windows Explorer để apply thay đổi con trỏ ngay.");
+
+        TxtGeminiInput.Watermark = AppStrings.T(
+            "Ask or command Gemini Agent (e.g. set 64px, install Proximity Invert, restart Explorer)...",
+            "Hỏi hoặc ra lệnh cho Gemini Agent (VD: đổi cỡ 64px, cài Proximity Invert, restart Explorer)...");
+        TxtGeminiSend.Text = AppStrings.T("Send", "Gửi");
+
+        RefreshGeminiKeyStatus();
+    }
+
     private void OnReloadAll(object? sender, RoutedEventArgs e)
     {
         Win32Cursor.ReloadSystemCursors();
@@ -445,6 +523,106 @@ public sealed partial class MainWindow : AppWindow
     }
 
     private void OnOpenCursorsFolder(object? sender, RoutedEventArgs e) => Win32Cursor.OpenWindowsSettings("cursors_folder");
+
+    // ---------------- System Apply: Restart Explorer & Restart PC ----------------
+    private async void OnRestartExplorer(object? sender, RoutedEventArgs e)
+    {
+        if (_isExplorerRestarting) return;
+        _isExplorerRestarting = true;
+        BtnRestartExplorer.IsEnabled = false;
+        BtnQuickExplorer.IsEnabled = false;
+        ShowToast("Restarting Windows Explorer...");
+        try
+        {
+            var msg = await Win32Cursor.RestartExplorerAsync();
+            RefreshFromSystem();
+            ShowToast(msg);
+        }
+        catch (Exception ex) { ShowToast(ex.Message); }
+        finally
+        {
+            _isExplorerRestarting = false;
+            BtnRestartExplorer.IsEnabled = true;
+            BtnQuickExplorer.IsEnabled = true;
+        }
+    }
+
+    private async void OnRestartPc(object? sender, RoutedEventArgs e)
+    {
+        var (confirmed, msg) = await PromptAndSchedulePcRestartAsync(5);
+        ShowToast(confirmed ? msg : "PC restart cancelled");
+    }
+
+    private void OnCancelReboot(object? sender, RoutedEventArgs e)
+    {
+        var (_, msg) = Win32Cursor.CancelComputerRestart();
+        BtnCancelReboot.IsVisible = false;
+        ShowToast(msg);
+    }
+
+    private async Task<(bool Confirmed, string Message)> PromptAndSchedulePcRestartAsync(int delaySeconds)
+    {
+        int sec = Math.Clamp(delaySeconds, 0, 300);
+        bool confirmed = false;
+        var dlg = new AppWindow
+        {
+            Title = AppStrings.T("Restart Windows PC", "Khởi động lại máy Windows"),
+            Width = 420,
+            Height = 205,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false
+        };
+
+        var root = new StackPanel { Spacing = 14, Margin = new Thickness(20) };
+        root.Children.Add(new TextBlock
+        {
+            Text = AppStrings.T("Restart computer to apply cursor changes?", "Khởi động lại máy để áp dụng thay đổi con trỏ?"),
+            FontSize = 15,
+            FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        });
+        root.Children.Add(new TextBlock
+        {
+            Text = AppStrings.T(
+                $"Save any open work first. Windows will restart in {sec} seconds after you confirm (Tip: use Restart Explorer if you only want to refresh the shell without rebooting).",
+                $"Hãy lưu công việc đang mở trước. Windows sẽ khởi động lại sau {sec} giây kể từ lúc xác nhận (Mẹo: dùng Khởi động lại Explorer nếu chỉ cần làm mới thanh tác vụ mà không cần tắt máy)."),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            [!TextBlock.ForegroundProperty] = this.GetResourceObservable("WchMuted").ToBinding()
+        });
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8
+        };
+        var btnCancel = new Button { Content = AppStrings.T("Cancel", "Huỷ"), Padding = new Thickness(14, 6) };
+        btnCancel.Click += (_, _) => { confirmed = false; dlg.Close(); };
+
+        var btnRestart = new Button
+        {
+            Content = AppStrings.T($"Restart PC ({sec}s)", $"Khởi động lại ({sec}s)"),
+            Padding = new Thickness(14, 6),
+            FontWeight = FontWeight.SemiBold
+        };
+        btnRestart.Classes.Add("accent");
+        btnRestart.Click += (_, _) => { confirmed = true; dlg.Close(); };
+
+        actions.Children.Add(btnCancel);
+        actions.Children.Add(btnRestart);
+        root.Children.Add(actions);
+
+        dlg.Content = root;
+        await dlg.ShowDialog(this);
+
+        if (!confirmed)
+            return (false, AppStrings.T("User cancelled Windows PC restart.", "Người dùng đã huỷ khởi động lại máy."));
+
+        var (ok, msg) = Win32Cursor.ScheduleComputerRestart(sec);
+        if (ok && sec > 0) BtnCancelReboot.IsVisible = true;
+        return (ok, msg);
+    }
 
     // ---------------- Page 0: Pointer ----------------
     private void OnSizeChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -677,11 +855,12 @@ public sealed partial class MainWindow : AppWindow
         string q = (TxtSkinSearch.Text ?? "").Trim();
         string series = CmbSeriesFilter.SelectedIndex switch
         {
-            1 => "Invert",
-            2 => "Standard",
-            3 => "NoShadows",
-            4 => "NoBorders",
-            5 => "NoShadows+Borders",
+            1 => "Proximity",
+            2 => "Invert",
+            3 => "Standard",
+            4 => "NoShadows",
+            5 => "NoBorders",
+            6 => "NoShadows+Borders",
             _ => "All"
         };
 
@@ -954,5 +1133,502 @@ public sealed partial class MainWindow : AppWindow
         TxtChrdHead.Text = $"DWM VSync: {rep.MonitorHz:F1} Hz ({1000.0 / Math.Max(1.0, rep.MonitorHz):F2} ms) · {rep.CursorSize}px";
         TxtChrdDetails.Text = rep.FormatSummary();
         ShowToast($"Self-Test {(rep.Ok ? "PASSED" : "FAILED")} ({rep.VerifiedHandles}/{rep.TotalHandles})");
+    }
+
+    // ---------------- Page 6: Gemini Agent ----------------
+    private void InitGeminiAgent()
+    {
+        CmbGeminiModel.Items.Clear();
+        foreach (var m in GeminiAgentService.AvailableModels)
+            CmbGeminiModel.Items.Add(m.Label);
+        CmbGeminiModel.SelectedIndex = 0;
+
+        RefreshGeminiKeyStatus(autoCollapse: true);
+        ResetGeminiFeedWithWelcome();
+    }
+
+    private void RefreshGeminiKeyStatus(bool autoCollapse = false)
+    {
+        var (key, source) = GeminiAgentService.ResolveApiKey();
+        bool ready = !string.IsNullOrEmpty(key);
+        TxtGeminiKeySource.Text = ready ? source : AppStrings.T("Not configured", "Chưa cấu hình");
+        TxtGeminiStatus.Text = ready
+            ? AppStrings.T($"Ready · {source}", $"Sẵn sàng · {source}")
+            : AppStrings.T("API Key Needed", "Cần nhập API Key");
+        if (autoCollapse) GeminiKeyCard.IsVisible = !ready;
+    }
+
+    private void ResetGeminiFeedWithWelcome()
+    {
+        GeminiChatFeed.Children.Clear();
+        AppendChatBubble(
+            isUser: false,
+            text: AppStrings.T(
+                "Hello! I'm the built-in Gemini Agent inside WCH.\nAsk me to resize your cursor (16–256 px), apply Raw 1:1 mouse settings, browse & install any of the 65 Proximity / Cross Series packs, run CHRD 144Hz+, open main.cpl, or Restart Explorer / Restart PC to apply changes.",
+                "Xin chào! Mình là Gemini Agent tích hợp trực tiếp trong WCH.\nBạn có thể nhờ mình chỉnh cỡ con trỏ (16–256 px), bật Raw 1:1, tìm & cài 65 bộ skin Proximity / Cross Series, bật CHRD 144Hz+, mở main.cpl, hoặc Restart Explorer / Restart PC để áp dụng thay đổi ngay."));
+    }
+
+    private void OnToggleGeminiKeyBar(object? sender, RoutedEventArgs e) =>
+        GeminiKeyCard.IsVisible = !GeminiKeyCard.IsVisible;
+
+    private void OnSaveGeminiKey(object? sender, RoutedEventArgs e)
+    {
+        var raw = (TxtGeminiApiKey.Text ?? "").Trim();
+        if (string.IsNullOrEmpty(raw))
+        {
+            ShowToast("Paste a Gemini API key first");
+            return;
+        }
+        try
+        {
+            GeminiAgentService.SaveApiKey(raw);
+            TxtGeminiApiKey.Text = "";
+            RefreshGeminiKeyStatus(autoCollapse: true);
+            ShowToast("Saved Gemini API key (DPAPI encrypted)");
+        }
+        catch (Exception ex) { ShowToast(ex.Message); }
+    }
+
+    private void OnClearGeminiKey(object? sender, RoutedEventArgs e)
+    {
+        GeminiAgentService.ClearSavedApiKey();
+        TxtGeminiApiKey.Text = "";
+        RefreshGeminiKeyStatus(autoCollapse: false);
+        ShowToast("Cleared saved Gemini API key");
+    }
+
+    private void OnGeminiNewChat(object? sender, RoutedEventArgs e)
+    {
+        _gemini.ResetConversation();
+        ResetGeminiFeedWithWelcome();
+        ShowToast("Started new Gemini Agent session");
+    }
+
+    private void OnGeminiQuickPrompt(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && b.Tag is string prompt && !string.IsNullOrWhiteSpace(prompt))
+        {
+            TxtGeminiInput.Text = prompt;
+            _ = SendGeminiPromptAsync(prompt);
+        }
+    }
+
+    private void OnGeminiInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            var msg = (TxtGeminiInput.Text ?? "").Trim();
+            if (!string.IsNullOrEmpty(msg)) _ = SendGeminiPromptAsync(msg);
+        }
+    }
+
+    private void OnGeminiSend(object? sender, RoutedEventArgs e)
+    {
+        var msg = (TxtGeminiInput.Text ?? "").Trim();
+        if (!string.IsNullOrEmpty(msg)) _ = SendGeminiPromptAsync(msg);
+    }
+
+    private void AppendChatBubble(bool isUser, string text, bool isError = false)
+    {
+        var bubble = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12, 9),
+            BorderThickness = new Thickness(1),
+            MaxWidth = 660,
+            HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            [!Border.BackgroundProperty] = this.GetResourceObservable(isUser ? "WchNavActive" : "WchSubtleBg").ToBinding(),
+            [!Border.BorderBrushProperty] = this.GetResourceObservable(isUser ? "AccentFillColorDefaultBrush" : "WchCardBorder").ToBinding(),
+        };
+
+        var stack = new StackPanel { Spacing = 3 };
+        stack.Children.Add(new TextBlock
+        {
+            Text = isUser ? "You" : (isError ? "Gemini Agent · Error" : "Gemini Agent"),
+            FontSize = 10.5,
+            FontWeight = FontWeight.SemiBold,
+            [!TextBlock.ForegroundProperty] = this.GetResourceObservable(isUser ? "AccentTextFillColorPrimaryBrush" : "WchMuted").ToBinding()
+        });
+        stack.Children.Add(new SelectableTextBlock
+        {
+            Text = text,
+            FontSize = 12.5,
+            TextWrapping = TextWrapping.Wrap
+        });
+        bubble.Child = stack;
+        GeminiChatFeed.Children.Add(bubble);
+        Dispatcher.UIThread.Post(() => GeminiChatScroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    private void AppendToolPill(GeminiToolLog log)
+    {
+        var pill = new Border
+        {
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(10, 5),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            [!Border.BackgroundProperty] = this.GetResourceObservable("WchPillBg").ToBinding(),
+            [!Border.BorderBrushProperty] = this.GetResourceObservable("WchPillBorder").ToBinding(),
+        };
+        var callText = string.IsNullOrEmpty(log.ArgsSummary) ? $"{log.Name}()" : $"{log.Name}({log.ArgsSummary})";
+        pill.Child = new TextBlock
+        {
+            Text = $"Tool · {callText}  →  {log.ResultSummary}",
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            [!TextBlock.ForegroundProperty] = this.GetResourceObservable("AccentTextFillColorPrimaryBrush").ToBinding()
+        };
+        GeminiChatFeed.Children.Add(pill);
+        Dispatcher.UIThread.Post(() => GeminiChatScroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    private async Task SendGeminiPromptAsync(string prompt)
+    {
+        if (_isGeminiBusy) return;
+        var (key, _) = GeminiAgentService.ResolveApiKey();
+        if (string.IsNullOrEmpty(key))
+        {
+            GeminiKeyCard.IsVisible = true;
+            ShowToast("Enter a Gemini API Key first");
+            return;
+        }
+
+        _isGeminiBusy = true;
+        BtnGeminiSend.IsEnabled = false;
+        TxtGeminiInput.Text = "";
+        TxtGeminiStatus.Text = "Thinking...";
+        AppendChatBubble(isUser: true, text: prompt);
+
+        int mIdx = Math.Clamp(CmbGeminiModel.SelectedIndex, 0, GeminiAgentService.AvailableModels.Length - 1);
+        var modelId = GeminiAgentService.AvailableModels[mIdx].Id;
+
+        try
+        {
+            var result = await _gemini.SendAsync(
+                prompt,
+                modelId,
+                ExecuteGeminiToolAsync,
+                onToolExecuted: log => Dispatcher.UIThread.Post(() => AppendToolPill(log)));
+
+            AppendChatBubble(isUser: false, text: result.Text);
+        }
+        catch (Exception ex)
+        {
+            AppendChatBubble(isUser: false, text: ex.Message, isError: true);
+        }
+        finally
+        {
+            _isGeminiBusy = false;
+            BtnGeminiSend.IsEnabled = true;
+            RefreshGeminiKeyStatus();
+        }
+    }
+
+    private async Task<string> ExecuteGeminiToolAsync(string name, JsonObject args, CancellationToken ct)
+    {
+        static int? TryInt(JsonObject o, string k)
+        {
+            var n = o[k];
+            if (n is null) return null;
+            if (n is JsonValue v)
+            {
+                if (v.TryGetValue<int>(out int iv)) return iv;
+                if (v.TryGetValue<double>(out double dv)) return (int)Math.Round(dv);
+                if (v.TryGetValue<string>(out string? sv) && int.TryParse(sv, out int pv)) return pv;
+            }
+            return null;
+        }
+
+        static bool? TryBool(JsonObject o, string k)
+        {
+            var n = o[k];
+            if (n is JsonValue v)
+            {
+                if (v.TryGetValue<bool>(out bool bv)) return bv;
+                if (v.TryGetValue<string>(out string? sv) && bool.TryParse(sv, out bool pb)) return pb;
+            }
+            return null;
+        }
+
+        static string? TryStr(JsonObject o, string k) => o[k]?.GetValue<string>();
+
+        switch (name)
+        {
+            case "get_cursor_status":
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    RefreshFromSystem();
+                    var snap = _chrd.GetSnapshot();
+                    return JsonSerializer.Serialize(new
+                    {
+                        ok = true,
+                        cursor_size_px = _state.CursorBaseSize,
+                        mouse_speed = _state.MouseSpeed,
+                        speed_multiplier = Win32Cursor.MouseSpeedMultiplier(_state.MouseSpeed),
+                        enhance_precision = _state.EnhancePrecision,
+                        curve_preset = _state.CurvePreset.ToString(),
+                        active_scheme = _state.ActiveScheme,
+                        shadow = _state.CursorShadow,
+                        trails = _state.MouseTrails,
+                        sonar = _state.MouseSonar,
+                        vanish = _state.MouseVanish,
+                        xmouse_tracking = _state.XMouseTracking,
+                        xmouse_auto_raise = _state.XMouseAutoRaise,
+                        chrd_running = snap.Running,
+                        monitor_hz = Math.Round(snap.MonitorHz, 1),
+                        catalog_pack_count = _catalog.Count
+                    });
+                });
+
+            case "set_cursor_size":
+            {
+                int px = Math.Clamp(TryInt(args, "size_px") ?? 32, 16, 256);
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    Win32Cursor.SetCursorBaseSize(px);
+                    RefreshFromSystem();
+                    ShowToast($"Gemini Agent → Cursor size {px} px");
+                    return JsonSerializer.Serialize(new { ok = true, size_px = px, message = $"Cursor size set to {px} px." });
+                });
+            }
+
+            case "set_mouse_speed":
+            {
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var applied = new List<string>();
+                    if (TryInt(args, "speed") is int sp)
+                    {
+                        sp = Math.Clamp(sp, 1, 20);
+                        Win32Cursor.SetMouseSpeed(sp);
+                        applied.Add($"speed={sp}/20");
+                    }
+                    if (TryBool(args, "enhance_precision") is bool acc)
+                    {
+                        Win32Cursor.SetMouseAccel(acc);
+                        applied.Add($"accel={(acc ? "ON" : "OFF")}");
+                    }
+                    if (TryStr(args, "curve_preset") is string curveStr)
+                    {
+                        var preset = curveStr.ToLowerInvariant() switch
+                        {
+                            "raw_linear" or "raw" or "markc" or "linear" => CurvePreset.RawLinear1to1,
+                            "precision_low_sens" or "low_sens" => CurvePreset.PrecisionLowSens,
+                            "fast_flick" or "flick" => CurvePreset.FastFlick,
+                            _ => CurvePreset.WindowsDefault
+                        };
+                        Win32Cursor.ApplyCurvePreset(preset);
+                        applied.Add($"curve={preset}");
+                    }
+                    RefreshFromSystem();
+                    var msg = applied.Count > 0 ? $"Updated {string.Join(", ", applied)}." : "No mouse speed parameters specified.";
+                    ShowToast($"Gemini Agent → {msg}");
+                    return JsonSerializer.Serialize(new { ok = true, message = msg });
+                });
+            }
+
+            case "set_cursor_effects":
+            {
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var applied = new List<string>();
+                    if (TryBool(args, "shadow") is bool sh) { Win32Cursor.SetCursorShadow(sh); applied.Add($"shadow={sh}"); }
+                    if (TryInt(args, "trails") is int tr) { Win32Cursor.SetMouseTrails(tr); applied.Add($"trails={tr}"); }
+                    if (TryBool(args, "sonar") is bool so) { Win32Cursor.SetMouseSonar(so); applied.Add($"sonar={so}"); }
+                    if (TryBool(args, "vanish") is bool va) { Win32Cursor.SetMouseVanish(va); applied.Add($"vanish={va}"); }
+                    if (TryBool(args, "snap_to_default") is bool sn) { Win32Cursor.SetSnapToDefault(sn); applied.Add($"snap={sn}"); }
+                    bool? xt = TryBool(args, "xmouse_tracking");
+                    bool? xr = TryBool(args, "xmouse_auto_raise");
+                    if (xt.HasValue || xr.HasValue)
+                    {
+                        Win32Cursor.SetXMouse(xt ?? _state.XMouseTracking, xr ?? _state.XMouseAutoRaise, _state.XMouseDelayMs);
+                        applied.Add($"xmouse=({xt ?? _state.XMouseTracking},{xr ?? _state.XMouseAutoRaise})");
+                    }
+                    RefreshFromSystem();
+                    var msg = applied.Count > 0 ? $"Updated {string.Join(", ", applied)}." : "No effect parameters specified.";
+                    return JsonSerializer.Serialize(new { ok = true, message = msg });
+                });
+            }
+
+            case "list_cursor_skins":
+            {
+                var q = (TryStr(args, "query") ?? "").Trim();
+                var series = (TryStr(args, "series") ?? "All").Trim();
+                var matches = _catalog
+                    .Where(c =>
+                        (series.Equals("All", StringComparison.OrdinalIgnoreCase) || c.Series.Equals(series, StringComparison.OrdinalIgnoreCase)) &&
+                        (string.IsNullOrEmpty(q) ||
+                         c.Id.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                         c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                         c.Family.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                         c.Colorway.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                    .Take(20)
+                    .Select(c => new { id = c.Id, name = c.Name, series = c.Series, colorway = c.Colorway, format = c.FormatTag })
+                    .ToList();
+                var installed = Win32Cursor.ListSchemes().Select(s => s.Name).Take(20).ToList();
+                return JsonSerializer.Serialize(new { ok = true, total_matches = matches.Count, packs = matches, installed_schemes = installed, message = $"Found {matches.Count} matching packs." });
+            }
+
+            case "install_cursor_skin":
+            {
+                var query = (TryStr(args, "name_or_id") ?? "").Trim();
+                if (string.IsNullOrEmpty(query))
+                    return JsonSerializer.Serialize(new { ok = false, error = "name_or_id is required." });
+
+                var catHit = _catalog.FirstOrDefault(c =>
+                    c.Id.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    c.Name.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    c.InstallFolder.Equals(query, StringComparison.OrdinalIgnoreCase))
+                    ?? _catalog.FirstOrDefault(c =>
+                        c.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        c.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+                if (catHit is not null)
+                {
+                    var (installedName, cnt) = await SkinsHub.InstallCrossPackAsync(catHit, (done, total, fn) =>
+                    {
+                        Dispatcher.UIThread.Post(() => TxtGeminiStatus.Text = $"Installing {catHit.Name} ({done}/{total})...");
+                    }, ct);
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        RefreshFromSystem();
+                        RebuildSkinCards();
+                        ShowToast($"Installed {installedName} ({cnt}/17)");
+                    });
+                    return JsonSerializer.Serialize(new { ok = true, pack = installedName, cursors = cnt, message = $"Installed & applied {installedName} ({cnt}/17)." });
+                }
+
+                var schemeHit = Win32Cursor.ListSchemes().FirstOrDefault(s =>
+                    s.Name.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    s.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+                if (schemeHit is not null)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        Win32Cursor.ApplyScheme(schemeHit);
+                        RefreshFromSystem();
+                        RebuildSkinCards();
+                        ShowToast($"Applied {schemeHit.Name}");
+                    });
+                    return JsonSerializer.Serialize(new { ok = true, scheme = schemeHit.Name, message = $"Applied installed scheme {schemeHit.Name}." });
+                }
+
+                return JsonSerializer.Serialize(new { ok = false, error = $"No pack or installed scheme matched '{query}'." });
+            }
+
+            case "restore_default_cursors":
+            {
+                bool resetTweaks = TryBool(args, "reset_tweaks") == true;
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    Win32Cursor.RestoreDefaultScheme();
+                    if (resetTweaks) Win32Cursor.ResetAllTweaks();
+                    RefreshFromSystem();
+                    RebuildSkinCards();
+                    var msg = resetTweaks ? "Restored Windows Default scheme & all pointer tweaks." : "Restored Windows Default cursor scheme.";
+                    ShowToast(msg);
+                    return JsonSerializer.Serialize(new { ok = true, message = msg });
+                });
+            }
+
+            case "control_chrd":
+            {
+                var action = (TryStr(args, "action") ?? "self_test").ToLowerInvariant();
+                return await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (TryStr(args, "mode") is string m)
+                    {
+                        CmbChrdMode.SelectedIndex = m.ToLowerInvariant() switch
+                        {
+                            "working" => 1,
+                            "busy" => 2,
+                            "link" => 3,
+                            "help" => 4,
+                            _ => 0
+                        };
+                    }
+                    if (TryStr(args, "speed") is string sp)
+                    {
+                        CmbChrdSpeed.SelectedIndex = sp.ToLowerInvariant() switch
+                        {
+                            "cap_60" or "60" => 1,
+                            "cap_20" or "20" => 2,
+                            _ => 0
+                        };
+                    }
+                    if (TryInt(args, "size_px") is int sz)
+                    {
+                        int idx = Array.IndexOf(ChrdSizes, sz);
+                        if (idx >= 0) CmbChrdSize.SelectedIndex = idx;
+                    }
+                    if (TryBool(args, "outline") is bool ol) ChkChrdOutline.IsChecked = ol;
+
+                    var cfg = ReadChrdConfig();
+                    if (action == "start")
+                    {
+                        if (!_chrd.IsRunning) _chrd.Start(cfg);
+                        else _chrd.UpdateConfig(cfg);
+                        var snap = _chrd.GetSnapshot();
+                        BtnChrdToggle.Content = "Stop & Restore";
+                        TxtChrdBadge.Text = $"Active · {snap.EffectiveHz:F0} Hz";
+                        ShowToast($"CHRD started @ {snap.EffectiveHz:F0} Hz");
+                        return JsonSerializer.Serialize(new { ok = true, running = true, effective_hz = Math.Round(snap.EffectiveHz, 1), message = $"CHRD active @ {snap.EffectiveHz:F1} Hz." });
+                    }
+                    if (action == "stop")
+                    {
+                        _chrd.Stop();
+                        var snap = _chrd.GetSnapshot();
+                        BtnChrdToggle.Content = "Start CHRD";
+                        TxtChrdBadge.Text = $"Idle · {snap.MonitorHz:F0} Hz";
+                        TxtChrdHead.Text = $"DWM VSync: {snap.MonitorHz:F1} Hz · Stopped";
+                        ShowToast("CHRD stopped & cursors restored");
+                        return JsonSerializer.Serialize(new { ok = true, running = false, message = "CHRD stopped & system cursors restored." });
+                    }
+
+                    var rep = ChrdEngine.RunSelfTest(cfg);
+                    TxtChrdHead.Text = $"DWM VSync: {rep.MonitorHz:F1} Hz ({1000.0 / Math.Max(1.0, rep.MonitorHz):F2} ms) · {rep.CursorSize}px";
+                    TxtChrdDetails.Text = rep.FormatSummary();
+                    return JsonSerializer.Serialize(new
+                    {
+                        ok = rep.Ok,
+                        monitor_hz = Math.Round(rep.MonitorHz, 1),
+                        cursor_size = rep.CursorSize,
+                        verified = $"{rep.VerifiedHandles}/{rep.TotalHandles}",
+                        message = $"CHRD Self-Test {(rep.Ok ? "PASSED" : "FAILED")} ({rep.MonitorHz:F1} Hz, {rep.VerifiedHandles}/{rep.TotalHandles})."
+                    });
+                });
+            }
+
+            case "open_windows_settings":
+            {
+                var target = (TryStr(args, "target") ?? "additional").ToLowerInvariant();
+                Win32Cursor.OpenWindowsSettings(target);
+                return JsonSerializer.Serialize(new { ok = true, target, message = $"Opened Windows settings: {target}." });
+            }
+
+            case "restart_explorer":
+            {
+                var msg = await Win32Cursor.RestartExplorerAsync(ct);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    RefreshFromSystem();
+                    ShowToast(msg);
+                });
+                return JsonSerializer.Serialize(new { ok = true, message = msg });
+            }
+
+            case "request_pc_restart":
+            {
+                int delay = Math.Clamp(TryInt(args, "delay_seconds") ?? 5, 0, 300);
+                var (confirmed, msg) = await Dispatcher.UIThread.InvokeAsync(() => PromptAndSchedulePcRestartAsync(delay));
+                return JsonSerializer.Serialize(new { ok = confirmed, confirmed, message = msg });
+            }
+
+            default:
+                return JsonSerializer.Serialize(new { ok = false, error = $"Unknown tool: {name}" });
+        }
     }
 }

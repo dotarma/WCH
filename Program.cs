@@ -28,6 +28,8 @@ public static class Program
         {
             if (args[i] == "--page")
                 InitialPage = args[i + 1].ToLowerInvariant();
+            else if (args[i] == "--lang")
+                AppStrings.SetLang(args[i + 1], persist: false);
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

@@ -45,6 +45,12 @@
                         <TextBlock x:Name="TxtTheme" Text="System" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="BtnLang" Classes="tb-btn" ToolTip.Tip="Switch Language (English / Tiếng Việt)" Click="OnToggleLanguage">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ui:FontIcon Glyph="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+                        <TextBlock x:Name="TxtLang" Text="EN" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Grid>
 
@@ -65,37 +71,43 @@
                         <Button x:Name="Nav0" Classes="nav active" Tag="0" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE8B0;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="Pointer" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav0" Text="Pointer" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="Nav1" Classes="nav" Tag="1" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE790;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="Effects" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav1" Text="Effects" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="Nav2" Classes="nav" Tag="2" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="Schemes" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav2" Text="Schemes" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="Nav3" Classes="nav" Tag="3" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="Skins" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav3" Text="Skins" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="Nav4" Classes="nav" Tag="4" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE943;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="Lab" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav4" Text="Lab" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="Nav5" Classes="nav" Tag="5" Click="OnNavClick">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ui:FontIcon Glyph="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
-                                <TextBlock Text="CHRD 144Hz+" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtNav5" Text="CHRD 144Hz+" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="Nav6" Classes="nav" Tag="6" Click="OnNavClick">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ui:FontIcon Glyph="&#xE734;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                                <TextBlock x:Name="TxtNav6" Text="Gemini Agent" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </StackPanel>
@@ -127,11 +139,17 @@
                             <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" Click="OnReloadAll">
                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                     <ui:FontIcon Glyph="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
-                                    <TextBlock Text="Reload"/>
+                                    <TextBlock x:Name="TxtQuickReload" Text="Reload"/>
                                 </StackPanel>
                             </Button>
-                            <Button Grid.Column="2" Content="Reset" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" Click="OnResetAll"/>
+                            <Button x:Name="BtnQuickReset" Grid.Column="2" Content="Reset" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" Click="OnResetAll"/>
                         </Grid>
+                        <Button x:Name="BtnQuickExplorer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="11.5" Padding="4,4" ToolTip.Tip="Restart Windows Explorer to apply stubborn cursor changes immediately" Click="OnRestartExplorer">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ui:FontIcon Glyph="&#xE777;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                                <TextBlock x:Name="TxtQuickExplorer" Text="Restart Explorer"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -228,14 +246,40 @@
                                 </Grid>
 
                                 <Border Classes="card">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Text="Windows Settings" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                            <Button Classes="chip accent" Content="Additional Pointers (main.cpl)" Click="OnOpenAdditionalPointers"/>
-                                            <Button Classes="chip" Content="Win11 Pointer" Click="OnOpenWin11Pointer"/>
-                                            <Button Classes="chip" Content="Cursors Folder" Click="OnOpenCursorsFolder"/>
-                                        </StackPanel>
-                                    </Grid>
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtApplyTitle" Text="Apply Changes &amp; System" FontSize="14" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="TxtApplyDesc" Text="Restart Explorer for instant shell refresh, or reboot Windows for full kernel/DWM apply." FontSize="11.5" Foreground="{DynamicResource WchMuted}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <Button x:Name="BtnRestartExplorer" Classes="chip accent" Click="OnRestartExplorer">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <ui:FontIcon Glyph="&#xE777;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                                                        <TextBlock x:Name="TxtRestartExplorerBtn" Text="Restart Explorer" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="BtnRestartPc" Classes="chip" Click="OnRestartPc">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <ui:FontIcon Glyph="&#xE7E8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                                                        <TextBlock x:Name="TxtRestartPcBtn" Text="Restart PC..." VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="BtnCancelReboot" Classes="chip" Content="Cancel Reboot" IsVisible="False" Click="OnCancelReboot"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Border Height="1" Background="{DynamicResource WchCardBorder}"/>
+
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock x:Name="TxtWinSettingsTitle" Text="Windows Settings" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource WchMuted}" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                                <Button Classes="chip" Content="Additional Pointers (main.cpl)" Click="OnOpenAdditionalPointers"/>
+                                                <Button Classes="chip" Content="Win11 Pointer" Click="OnOpenWin11Pointer"/>
+                                                <Button Classes="chip" Content="Cursors Folder" Click="OnOpenCursorsFolder"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -359,7 +403,7 @@
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <TextBlock Text="Skins &amp; Cross Series" FontSize="22" FontWeight="SemiBold"/>
                                         <Border Classes="pill" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TxtCatalogCount" Text="56 packs" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <TextBlock x:Name="TxtCatalogCount" Text="65 packs" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                         </Border>
                                     </StackPanel>
                                     <Button Grid.Column="1" Classes="accent" Content="Import Local .zip..." Click="OnImportLocalZip"/>
@@ -382,9 +426,10 @@
                                 <Border Classes="card">
                                     <StackPanel Spacing="10">
                                         <Grid ColumnDefinitions="*,8,Auto">
-                                            <TextBox x:Name="TxtSkinSearch" Grid.Column="0" Watermark="Search Crossquare, CrossPixel, Invert, StarCross..." TextChanged="OnSkinFilterChanged"/>
+                                            <TextBox x:Name="TxtSkinSearch" Grid.Column="0" Watermark="Search Proximity, Crossquare, CrossPixel, Invert, StarCross..." TextChanged="OnSkinFilterChanged"/>
                                             <ComboBox x:Name="CmbSeriesFilter" Grid.Column="2" Width="170" SelectedIndex="0" SelectionChanged="OnSkinFilterChanged">
                                                 <ComboBoxItem Content="All Series"/>
+                                                <ComboBoxItem Content="Proximity"/>
                                                 <ComboBoxItem Content="Invert"/>
                                                 <ComboBoxItem Content="Standard"/>
                                                 <ComboBoxItem Content="NoShadows"/>
@@ -503,6 +548,68 @@
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
+
+                        <!-- PAGE 6: GEMINI AGENT -->
+                        <Grid x:Name="Page6" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" Margin="22,18,22,18">
+                            <!-- Header -->
+                            <Grid Grid.Row="0" ColumnDefinitions="*,8,Auto,8,Auto,8,Auto" Margin="0,0,0,10">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <TextBlock Text="Gemini Agent" FontSize="22" FontWeight="SemiBold"/>
+                                    <Border Classes="pill" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtGeminiStatus" Text="API Key Needed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <ComboBox x:Name="CmbGeminiModel" Grid.Column="2" Width="230" VerticalAlignment="Center"/>
+                                <Button x:Name="BtnGeminiKeyToggle" Grid.Column="4" Classes="chip" Click="OnToggleGeminiKeyBar">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <ui:FontIcon Glyph="&#xE8D7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                                        <TextBlock Text="API Key" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnGeminiNewChat" Grid.Column="6" Classes="chip" Content="New Chat" Click="OnGeminiNewChat"/>
+                            </Grid>
+
+                            <!-- Collapsible DPAPI API Key Card -->
+                            <Border x:Name="GeminiKeyCard" Grid.Row="1" Classes="card" Margin="0,0,0,10">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock x:Name="TxtGeminiKeyTitle" Text="Gemini API Key (Encrypted via Windows DPAPI)" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="TxtGeminiKeySource" Grid.Column="1" Text="Not configured" FontSize="11.5" Foreground="{DynamicResource WchMuted}"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                                        <TextBox x:Name="TxtGeminiApiKey" Grid.Column="0" PasswordChar="•" Watermark="AIza... (or set GEMINI_API_KEY env var)"/>
+                                        <Button x:Name="BtnGeminiSaveKey" Grid.Column="2" Classes="accent" Content="Save Key" Click="OnSaveGeminiKey"/>
+                                        <Button x:Name="BtnGeminiClearKey" Grid.Column="4" Content="Clear" Click="OnClearGeminiKey"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Chat Timeline -->
+                            <Border Grid.Row="2" Classes="card" Padding="0" Margin="0,0,0,10">
+                                <ScrollViewer x:Name="GeminiChatScroll" Padding="14,12">
+                                    <StackPanel x:Name="GeminiChatFeed" Spacing="10"/>
+                                </ScrollViewer>
+                            </Border>
+
+                            <!-- Quick Prompts + Composer -->
+                            <StackPanel Grid.Row="3" Spacing="8">
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button x:Name="BtnQuickPrompt1" Classes="chip" Margin="0,0,6,0" Content="48px + Raw 1:1" Tag="Set cursor size to 48px and apply Raw 1:1 mouse settings." Click="OnGeminiQuickPrompt"/>
+                                    <Button x:Name="BtnQuickPrompt2" Classes="chip" Margin="0,0,6,0" Content="Install Proximity Square" Tag="Install and apply Proximity Dot Square White." Click="OnGeminiQuickPrompt"/>
+                                    <Button x:Name="BtnQuickPrompt3" Classes="chip" Margin="0,0,6,0" Content="Start CHRD 144Hz+" Tag="Run CHRD self-test and start CHRD 144Hz+ VSync." Click="OnGeminiQuickPrompt"/>
+                                    <Button x:Name="BtnQuickPrompt4" Classes="chip" Content="Restart Explorer" Tag="Restart Windows Explorer to apply cursor changes immediately." Click="OnGeminiQuickPrompt"/>
+                                </WrapPanel>
+                                <Grid ColumnDefinitions="*,8,Auto">
+                                    <TextBox x:Name="TxtGeminiInput" Grid.Column="0" Watermark="Ask or command Gemini Agent (e.g. set 64px, install Proximity Invert, restart Explorer)..." AcceptsReturn="False" KeyDown="OnGeminiInputKeyDown"/>
+                                    <Button x:Name="BtnGeminiSend" Grid.Column="2" Classes="accent" Padding="16,6" FontWeight="SemiBold" Click="OnGeminiSend">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ui:FontIcon Glyph="&#xE724;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+                                            <TextBlock x:Name="TxtGeminiSend" Text="Send" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
 
                         <!-- Floating Interruptible Toast (asymmetric 240ms enter / 150ms exit, scale 0.96 -> 1) -->
                         <Border x:Name="ToastBanner"

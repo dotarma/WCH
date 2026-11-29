@@ -25,7 +25,7 @@ public static class SkinsHub
 
     static SkinsHub()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("WCH/2.0-Logarithm");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("WCH/2.5-MatrixLogarithm");
     }
 
     private static readonly string[] CanonicalFiles =
@@ -40,6 +40,17 @@ public static class SkinsHub
     {
         var items = new List<SkinCatalogItem>
         {
+            // 9 Super-HD Multi-Size Proximity packs in dotarma/proximity
+            new("proximity-dot-white", "Proximity Dot White", "Proximity", "dotarma/proximity", "Proximity-Dot-White", "Proximity-Dot-White", "Dynamic Dot · White", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-dot-black", "Proximity Dot Black", "Proximity", "dotarma/proximity", "Proximity-Dot-Black", "Proximity-Dot-Black", "Dynamic Dot · Black", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-dot-square-white", "Proximity Dot Square White", "Proximity", "dotarma/proximity", "Proximity-Dot-Square-White", "Proximity-Dot-Square-White", "Square Dot · White", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-dot-square-black", "Proximity Dot Square Black", "Proximity", "dotarma/proximity", "Proximity-Dot-Square-Black", "Proximity-Dot-Square-Black", "Square Dot · Black", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-acrylic-frost", "Proximity Acrylic Frost", "Proximity", "dotarma/proximity", "Proximity-Acrylic-Frost", "Proximity-Acrylic-Frost", "Frosted Glass · Light", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-acrylic-smoke", "Proximity Acrylic Smoke", "Proximity", "dotarma/proximity", "Proximity-Acrylic-Smoke", "Proximity-Acrylic-Smoke", "Frosted Glass · Dark", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-solid-white", "Proximity Solid White", "Proximity", "dotarma/proximity", "Proximity-Solid-White", "Proximity-Solid-White", "Solid White", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-solid-black", "Proximity Solid Black", "Proximity", "dotarma/proximity", "Proximity-Solid-Black", "Proximity-Solid-Black", "Solid Black", "Proximity", "32/48/64–256px · 60 FPS"),
+            new("proximity-invert", "Proximity Invert HD", "Proximity", "dotarma/proximity", "Proximity-Invert", "Proximity-Invert", "Hardware XOR", "Invert", "32/48/64–256px XOR · 60 FPS"),
+
             // 4 Super-HD Hardware XOR Invert packs in dotarma/cross-special
             new("special-crossplus-invert", "CrossPlus Invert HD", "CrossPlus", "dotarma/cross-special", "CrossPlus-Invert", "CrossPlus-Invert", "Hardware XOR", "Invert", "256px 1bpp XOR · 60 FPS"),
             new("special-crosspixel-invert", "CrossPixel Invert HD", "CrossPixel", "dotarma/cross-special", "CrossPixel-Invert", "CrossPixel-Invert", "Hardware XOR", "Invert", "256px Pixel XOR · 60 FPS"),

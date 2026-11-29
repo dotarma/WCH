@@ -150,6 +150,14 @@ public static class Win32Cursor
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SystemParametersInfoW(uint uiAction, uint uiParam, [In, Out] int[] pvParam, uint fWinIni);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SendMessageTimeoutW(
+        IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+
+    private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
+    private const uint WM_SETTINGCHANGE = 0x001A;
+    private const uint SMTO_ABORTIFHUNG = 0x0002;
+
     [DllImport("user32.dll")]
     private static extern uint GetDoubleClickTime();
 
@@ -200,7 +208,99 @@ public static class Win32Cursor
         16 => 2.5, 17 => 2.75, 18 => 3.0, 19 => 3.25, _ => 3.5
     };
 
-    public static void ReloadSystemCursors() => SystemParametersInfoW(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_BOTH);
+    public static void ReloadSystemCursors()
+    {
+        SystemParametersInfoW(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_BOTH);
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, UIntPtr.Zero, "Control Panel\\Cursors", SMTO_ABORTIFHUNG, 1000, out _);
+    }
+
+    /// Safely restarts Windows Explorer (explorer.exe) and reloads system cursors so shell/taskbar/DWM apply changes immediately.
+    public static async Task<string> RestartExplorerAsync(CancellationToken ct = default)
+    {
+        return await Task.Run(async () =>
+        {
+            var killed = 0;
+            foreach (var proc in Process.GetProcessesByName("explorer"))
+            {
+                try
+                {
+                    proc.Kill(entireProcessTree: false);
+                    proc.WaitForExit(3000);
+                    killed++;
+                }
+                catch { /* ignore access/race on exiting shell process */ }
+                finally { proc.Dispose(); }
+            }
+
+            ReloadSystemCursors();
+            await Task.Delay(750, ct);
+
+            if (Process.GetProcessesByName("explorer").Length == 0)
+            {
+                var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                var explorerPath = Path.Combine(winDir, "explorer.exe");
+                Process.Start(new ProcessStartInfo(explorerPath) { UseShellExecute = true });
+                await Task.Delay(800, ct);
+            }
+
+            ReloadSystemCursors();
+            return killed > 0
+                ? $"Restarted Windows Explorer ({killed} instance{(killed > 1 ? "s" : "")}) & refreshed cursors."
+                : "Launched Windows Explorer & refreshed cursors.";
+        }, ct);
+    }
+
+    /// Schedules a clean Windows PC restart via shutdown.exe (only call after explicit user confirmation!).
+    public static (bool Ok, string Message) ScheduleComputerRestart(int delaySeconds = 5)
+    {
+        delaySeconds = Math.Clamp(delaySeconds, 0, 300);
+        try
+        {
+            var psi = new ProcessStartInfo("shutdown.exe", $"/r /t {delaySeconds} /c \"WCH: Restarting Windows to apply cursor changes.\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
+            using var p = Process.Start(psi);
+            if (p is null) return (false, "Could not launch shutdown.exe.");
+            p.WaitForExit(4000);
+            if (p.ExitCode == 0)
+                return (true, delaySeconds == 0 ? "Windows restart initiated." : $"Windows will restart in {delaySeconds}s (click Cancel Reboot to abort).");
+            var err = p.StandardError.ReadToEnd().Trim();
+            return (false, string.IsNullOrEmpty(err) ? $"shutdown.exe exited with code {p.ExitCode}." : err);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    /// Aborts a pending Windows restart scheduled with ScheduleComputerRestart.
+    public static (bool Ok, string Message) CancelComputerRestart()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("shutdown.exe", "/a")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
+            using var p = Process.Start(psi);
+            if (p is null) return (false, "Could not launch shutdown.exe.");
+            p.WaitForExit(4000);
+            return p.ExitCode == 0
+                ? (true, "Cancelled scheduled Windows restart.")
+                : (false, "No pending restart to cancel.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
 
     public static bool DetectSystemDarkMode()
     {
